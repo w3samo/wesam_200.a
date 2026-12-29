@@ -1,10 +1,12 @@
-// lib/core/services/auth_service.dart
 import 'dart:convert';
+import 'package:flutter/material.dart'; // ✅ مهم لـ context
+import 'package:provider/provider.dart'; // ✅ لإضافة Provider.of
 import 'package:tenders_platform/core/api/api_client.dart';
 import 'package:tenders_platform/core/api/api_endpoints.dart';
-import 'package:tenders_platform/core/api/api_response.dart'; // إذا كان لديك هذا الملف
+import 'package:tenders_platform/core/api/api_response.dart';
 import 'package:tenders_platform/shared/models/user_model.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
+import 'package:tenders_platform/core/services/chat_service.dart'; // ✅ استيراد ChatService
 
 class AuthService {
   final ApiClient _apiClient = ApiClient();
@@ -44,8 +46,15 @@ class AuthService {
 
       return UserModel.fromJson(userData['user']);
     } catch (e) {
-      print('Error registering company: $e');
       rethrow;
+    }
+  }
+
+  Future<String?> getToken() async {
+    try {
+      return await _storage.getToken();
+    } catch (e) {
+      return null;
     }
   }
 
@@ -75,7 +84,6 @@ class AuthService {
 
       return UserModel.fromJson(userData['user']);
     } catch (e) {
-      print('Error registering provider: $e');
       rethrow;
     }
   }
@@ -98,17 +106,26 @@ class AuthService {
 
       return UserModel.fromJson(userData['user']);
     } catch (e) {
-      print('Error logging in: $e');
       rethrow;
     }
   }
 
-  Future<void> logout() async {
+  // ✅ **دالة logout المعدلة - الأهم هنا**
+  Future<void> logout({BuildContext? context}) async {
     try {
       await _apiClient.post(ApiEndpoints.logout);
-    } catch (e) {
-      print('Error logging out: $e');
     } finally {
+      // ✅ **مسح بيانات ChatService إذا كان الـ Context موجود**
+      if (context != null && context.mounted) {
+        try {
+          final chatService = Provider.of<ChatService>(context, listen: false);
+          chatService.clear();
+        } catch (e) {
+          // Best-effort: failure is intentionally ignored here.
+        }
+      }
+
+      // ✅ مسح بيانات المستخدم
       await _storage.clearUserData();
     }
   }
@@ -118,7 +135,6 @@ class AuthService {
       final response = await _apiClient.get(ApiEndpoints.profile);
       return UserModel.fromJson(response.data['data']);
     } catch (e) {
-      print('Error fetching profile: $e');
       rethrow;
     }
   }
@@ -131,7 +147,6 @@ class AuthService {
       );
       return UserModel.fromJson(response.data['data']);
     } catch (e) {
-      print('Error updating profile: $e');
       rethrow;
     }
   }
@@ -152,12 +167,12 @@ class AuthService {
     return _storage.getUserType();
   }
 
-  // ============== الدوال الجديدة التي تريد إضافتها ==============
+  // ============== الدوال الجديدة ==============
 
   Future<ApiResponse<Map<String, dynamic>>> loginWithResponse(
-      String email,
-      String password,
-      ) async {
+    String email,
+    String password,
+  ) async {
     try {
       final response = await _apiClient.post(
         '/api/login',
@@ -257,10 +272,21 @@ class AuthService {
     }
   }
 
-  // دالة تسجيل الخروج المحسنة
-  Future<ApiResponse<void>> logoutWithResponse() async {
+  // ✅ **دالة logoutWithResponse المعدلة**
+  Future<ApiResponse<void>> logoutWithResponse({BuildContext? context}) async {
     try {
       await _apiClient.post('/api/logout');
+
+      // ✅ **مسح بيانات ChatService**
+      if (context != null && context.mounted) {
+        try {
+          final chatService = Provider.of<ChatService>(context, listen: false);
+          chatService.clear();
+        } catch (e) {
+          // Best-effort: failure is intentionally ignored here.
+        }
+      }
+
       await _storage.deleteToken();
       await _storage.deleteUserData();
 
@@ -313,31 +339,26 @@ class AuthService {
 
   // ============== دوال مساعدة ==============
 
-  // دالة للحصول على نوع المستخدم مع القيمة الافتراضية
   Future<String> getUserTypeWithDefault() async {
     final type = await _storage.getUserType();
     return type ?? 'user';
   }
 
-  // دالة للتحقق إذا كان المستخدم هو admin
   Future<bool> isAdmin() async {
     final type = await getUserTypeWithDefault();
     return type == 'admin';
   }
 
-  // دالة للتحقق إذا كان المستخدم هو company
   Future<bool> isCompany() async {
     final type = await getUserTypeWithDefault();
     return type == 'company';
   }
 
-  // دالة للتحقق إذا كان المستخدم هو provider
   Future<bool> isProvider() async {
     final type = await getUserTypeWithDefault();
     return type == 'provider';
   }
 
-  // دالة للحصول على بيانات المستخدم المخزنة
   Future<Map<String, dynamic>?> getUserData() async {
     try {
       final data = await _storage.getUserData();
@@ -348,5 +369,11 @@ class AuthService {
     } catch (e) {
       return null;
     }
+  }
+
+  // ✅ **دالة مساعدة لمسح بيانات ChatService بدون Context (إذا احتجتها)**
+  static void clearChatServiceWithoutContext() {
+    // هذه الدالة تحتاج للـ navigatorKey أو طريقة أخرى
+    // يمكن تنفيذها لاحقاً إذا احتجت
   }
 }

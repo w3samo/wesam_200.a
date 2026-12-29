@@ -29,7 +29,7 @@ class LoadingScreen extends StatelessWidget {
             const SizedBox(height: 20),
             Text(
               message!,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 16,
                 color: AppColors.gray,
               ),

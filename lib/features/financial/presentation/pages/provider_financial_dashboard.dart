@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
 import 'package:tenders_platform/core/services/financial_service.dart';
 import 'package:tenders_platform/shared/models/financial_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 
 class ProviderFinancialDashboard extends StatefulWidget {
   const ProviderFinancialDashboard({super.key});
 
   @override
-  State<ProviderFinancialDashboard> createState() => _ProviderFinancialDashboardState();
+  State<ProviderFinancialDashboard> createState() =>
+      _ProviderFinancialDashboardState();
 }
 
-class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard> {
+class _ProviderFinancialDashboardState
+    extends State<ProviderFinancialDashboard> {
   final FinancialService _financialService = FinancialService();
 
   FinancialSummary _financialSummary = FinancialSummary(
@@ -32,16 +35,13 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
   bool _isLoading = true;
   bool _hasError = false;
 
-  // تصفية
-  String _selectedFilter = 'all'; // all, pending, completed
-  String _selectedType = 'all'; // all, income, withdrawal
+  // طھطµظپظٹط©
 
   @override
   void initState() {
     super.initState();
     _loadFinancialData();
   }
-
 
   Future<void> _loadFinancialData() async {
     if (!mounted) return;
@@ -52,18 +52,11 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
     });
 
     try {
-      print('🔄 جلب جميع البيانات المالية...');
-
-      // 1. جلب الرصيد مباشرة من API الجديد
+      // 1. ط¬ظ„ط¨ ط§ظ„ط±طµظٹط¯ ظ…ط¨ط§ط´ط±ط© ظ…ظ† API ط§ظ„ط¬ط¯ظٹط¯
       final balanceData = await _financialService.getProviderBalance();
 
       if (balanceData.isNotEmpty) {
-        print('💰 الرصيد المستلم:');
-        print('   - available_balance: ${balanceData['available_balance']}');
-        print('   - pending_amount: ${balanceData['pending_amount']}');
-        print('   - total_earnings: ${balanceData['total_earnings']}');
-
-        // إنشاء FinancialSummary من البيانات
+        // ط¥ظ†ط´ط§ط، FinancialSummary ظ…ظ† ط§ظ„ط¨ظٹط§ظ†ط§طھ
         _financialSummary = FinancialSummary(
           totalEarnings: (balanceData['total_earnings'] ?? 0).toDouble(),
           totalWithdrawals: (balanceData['total_withdrawals'] ?? 0).toDouble(),
@@ -71,30 +64,26 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           availableBalance: (balanceData['available_balance'] ?? 0).toDouble(),
           commissionPaid: (balanceData['commission_paid'] ?? 0).toDouble(),
           transactionsCount: (balanceData['transactions_count'] ?? 0).toInt(),
-          pendingTransactions: (balanceData['pending_transactions'] ?? 0).toInt(),
-          completedTransactions: (balanceData['completed_transactions'] ?? 0).toInt(),
+          pendingTransactions:
+              (balanceData['pending_transactions'] ?? 0).toInt(),
+          completedTransactions:
+              (balanceData['completed_transactions'] ?? 0).toInt(),
         );
       } else {
-        print('⚠️ فشل جلب الرصيد، جرب الطريقة البديلة');
-        _financialSummary = await _financialService.getProviderFinancialSummary();
+        _financialSummary =
+            await _financialService.getProviderFinancialSummary();
       }
 
-      // 2. جلب المعاملات الأخيرة
-      print('🔄 جلب المعاملات الأخيرة...');
-      _recentTransactions = await _financialService.getFinancialTransactions(perPage: 5);
+      // 2. ط¬ظ„ط¨ ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ ط§ظ„ط£ط®ظٹط±ط©
+      _recentTransactions =
+          await _financialService.getFinancialTransactions(perPage: 5);
 
       if (!mounted) return;
 
       setState(() {
         _isLoading = false;
-        print('✅ تم تحديث جميع البيانات المالية');
-        print('   - الرصيد المتاح: ${_financialSummary.availableBalance} ₪');
-        print('   - المكاسب: ${_financialSummary.totalEarnings} ₪');
-        print('   - المعلقة: ${_financialSummary.pendingAmount} ₪');
       });
     } catch (e) {
-      print('❌ خطأ في تحميل البيانات المالية: $e');
-
       if (!mounted) return;
 
       setState(() {
@@ -103,6 +92,7 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
       });
     }
   }
+
   Future<void> _refreshData() async {
     await _loadFinancialData();
   }
@@ -127,14 +117,14 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('🏧 طلب سحب رصيد'),
+          title: Text(AppStrings.withdrawalRequest(context)), // âœ…
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'الرصيد المتاح للسحب: ${_financialSummary.formattedAvailableBalance}',
-                  style: TextStyle(
+                  '${AppStrings.availableBalance(context)}: ${_financialSummary.formattedAvailableBalance}', // âœ…
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primary,
@@ -143,26 +133,26 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
                 const SizedBox(height: 20),
                 TextField(
                   controller: amountController,
-                  decoration: const InputDecoration(
-                    labelText: 'المبلغ المطلوب (₪)',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.attach_money),
+                  decoration: InputDecoration(
+                    labelText: AppStrings.requestedAmount(context), // âœ…
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.attach_money),
                   ),
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: bankAccountController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الحساب البنكي',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.account_balance),
+                  decoration: InputDecoration(
+                    labelText: AppStrings.bankAccountNumber(context), // âœ…
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.account_balance),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'سيتم تحويل المبلغ خلال 3-5 أيام عمل',
-                  style: TextStyle(
+                  AppStrings.withdrawalProcessTime(context), // âœ…
+                  style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.gray,
                   ),
@@ -173,7 +163,7 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء'),
+              child: Text(AppStrings.cancel(context)), // âœ…
             ),
             ElevatedButton(
               onPressed: () async {
@@ -182,8 +172,9 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
 
                 if (amount <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('الرجاء إدخال مبلغ صحيح'),
+                    SnackBar(
+                      content:
+                          Text(AppStrings.enterValidAmount(context)), // âœ…
                       backgroundColor: AppColors.error,
                     ),
                   );
@@ -192,8 +183,9 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
 
                 if (bankAccount.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('الرجاء إدخال رقم الحساب البنكي'),
+                    SnackBar(
+                      content:
+                          Text(AppStrings.enterBankAccount(context)), // âœ…
                       backgroundColor: AppColors.error,
                     ),
                   );
@@ -203,7 +195,8 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
                 if (amount > _financialSummary.availableBalance) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('المبلغ المطلوب أكبر من الرصيد المتاح'),
+                      content:
+                          Text(AppStrings.amountExceedsBalance(context)), // âœ…
                       backgroundColor: AppColors.error,
                     ),
                   );
@@ -212,7 +205,7 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
 
                 Navigator.pop(context);
 
-                // إرسال طلب السحب
+                // ط¥ط±ط³ط§ظ„ ط·ظ„ط¨ ط§ظ„ط³ط­ط¨
                 try {
                   final success = await _financialService.requestWithdrawal(
                     amount,
@@ -220,24 +213,30 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
                   );
 
                   if (success) {
+                    if (!context.mounted) return;
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('تم إرسال طلب السحب بنجاح'),
+                      SnackBar(
+                        content: Text(
+                            AppStrings.withdrawalRequestSent(context)), // âœ…
                         backgroundColor: AppColors.success,
                       ),
                     );
                     await _refreshData();
                   }
                 } catch (e) {
+                  if (!context.mounted) return;
+                  if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('فشل في إرسال طلب السحب: $e'),
+                      content: Text(
+                          '${AppStrings.withdrawalFailed(context)}: $e'), // âœ…
                       backgroundColor: AppColors.error,
                     ),
                   );
                 }
               },
-              child: const Text('تأكيد الطلب'),
+              child: Text(AppStrings.confirmRequest(context)), // âœ…
             ),
           ],
         );
@@ -250,16 +249,25 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'المالية',
+        title: AppStrings.financial(context), // âœ…
         actions: [
           IconButton(
-            icon: Icon(Icons.refresh, color: AppColors.black),
+            icon: const Icon(Icons.refresh, color: AppColors.black),
             onPressed: _refreshData,
-            tooltip: 'تحديث',
+            tooltip: AppStrings.refresh(context), // âœ…
           ),
         ],
       ),
-      body: _buildBody(),
+      body: DashboardPageBackground(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: _buildBody(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -281,19 +289,19 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // المبلغ المتاح
+            // ط§ظ„ظ…ط¨ظ„ط؛ ط§ظ„ظ…طھط§ط­
             _buildAvailableBalanceCard(),
             const SizedBox(height: 20),
 
-            // الإحصائيات السريعة
+            // ط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ط³ط±ظٹط¹ط©
             _buildQuickStats(),
             const SizedBox(height: 20),
 
-            // الإجراءات السريعة
+            // ط§ظ„ط¥ط¬ط±ط§ط،ط§طھ ط§ظ„ط³ط±ظٹط¹ط©
             _buildQuickActions(),
             const SizedBox(height: 20),
 
-            // المعاملات الأخيرة
+            // ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ ط§ظ„ط£ط®ظٹط±ط©
             _buildRecentTransactions(),
             const SizedBox(height: 20),
           ],
@@ -310,10 +318,10 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           const CircularProgressIndicator(),
           const SizedBox(height: 20),
           Text(
-            'جاري تحميل البيانات المالية...',
-            style: TextStyle(
+            AppStrings.loadingFinancialData(context), // âœ…
+            style: const TextStyle(
               color: AppColors.gray,
-              fontSize: 16,
+              fontSize: 14,
             ),
           ),
         ],
@@ -328,24 +336,24 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
+            const Icon(
               Icons.error_outline,
               size: 80,
               color: AppColors.error,
             ),
             const SizedBox(height: 20),
-            const Text(
-              'عذراً، حدث خطأ',
-              style: TextStyle(
+            Text(
+              AppStrings.errorOccurred(context), // âœ…
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'تعذر تحميل البيانات المالية',
+            Text(
+              AppStrings.loadDataFailed(context), // âœ…
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 16,
                 height: 1.5,
               ),
@@ -354,7 +362,7 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
             ElevatedButton.icon(
               onPressed: _refreshData,
               icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
+              label: Text(AppStrings.retry(context)), // âœ…
             ),
           ],
         ),
@@ -363,58 +371,59 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
   }
 
   Widget _buildAvailableBalanceCard() {
-    // حساب الرصيد الكلي (المكتمل + المعلق)
-    final totalBalance = _financialSummary.availableBalance + _financialSummary.pendingAmount;
+    // ط­ط³ط§ط¨ ط§ظ„ط±طµظٹط¯ ط§ظ„ظƒظ„ظٹ (ط§ظ„ظ…ظƒطھظ…ظ„ + ط§ظ„ظ…ط¹ظ„ظ‚)
+    final totalBalance =
+        _financialSummary.availableBalance + _financialSummary.pendingAmount;
 
-    // تحديد نوع المحتوى
+    // طھط­ط¯ظٹط¯ ظ†ظˆط¹ ط§ظ„ظ…ط­طھظˆظ‰
     bool hasCompleted = _financialSummary.availableBalance > 0;
     bool hasPending = _financialSummary.pendingAmount > 0;
 
-    // تحديد عنوان البطاقة
+    // طھط­ط¯ظٹط¯ ط¹ظ†ظˆط§ظ† ط§ظ„ط¨ط·ط§ظ‚ط©
     String getCardTitle() {
       if (hasCompleted && hasPending) {
-        return 'رصيدك الكلي';
+        return AppStrings.totalBalance(context); // âœ…
       } else if (hasCompleted) {
-        return 'الرصيد المتاح';
+        return AppStrings.availableBalance(context); // âœ…
       } else if (hasPending) {
-        return 'المبالغ المعلقة';
+        return AppStrings.pendingAmount(context); // âœ…
       } else {
-        return 'لا توجد معاملات';
+        return AppStrings.noTransactions(context); // âœ…
       }
     }
 
-    // تحديد الألوان
+    // طھط­ط¯ظٹط¯ ط§ظ„ط£ظ„ظˆط§ظ†
     Color getCardColor() {
       if (hasCompleted && hasPending) {
-        return const Color(0xFF2196F3); // أزرق - مختلط
+        return const Color(0xFF0F5392); // ط£ط²ط±ظ‚ - ظ…ط®طھظ„ط·
       } else if (hasCompleted) {
-        return const Color(0xFF4CAF50); // أخضر - مكتمل فقط
+        return const Color(0xFF4CAF50); // ط£ط®ط¶ط± - ظ…ظƒطھظ…ظ„ ظپظ‚ط·
       } else if (hasPending) {
-        return const Color(0xFFFF9800); // برتقالي - معلق فقط
+        return const Color(0xFFFF9800); // ط¨ط±طھظ‚ط§ظ„ظٹ - ظ…ط¹ظ„ظ‚ ظپظ‚ط·
       } else {
-        return const Color(0xFF9E9E9E); // رمادي
+        return const Color(0xFF9E9E9E); // ط±ظ…ط§ط¯ظٹ
       }
     }
 
-    // اختيار المبلغ للعرض الرئيسي
+    // ط§ط®طھظٹط§ط± ط§ظ„ظ…ط¨ظ„ط؛ ظ„ظ„ط¹ط±ط¶ ط§ظ„ط±ط¦ظٹط³ظٹ
     final displayBalance = totalBalance > 0 ? totalBalance : 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
             getCardColor(),
-            getCardColor().withOpacity(0.8),
+            getCardColor().withValues(alpha: 0.8),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: getCardColor().withOpacity(0.3),
-            blurRadius: 15,
+            color: getCardColor().withValues(alpha: 0.3),
+            blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
@@ -424,49 +433,49 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           Text(
             getCardTitle(),
             style: TextStyle(
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
               fontSize: 16,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
-            '${displayBalance.toStringAsFixed(0)} ₪',
+            '${displayBalance.toStringAsFixed(0)} شيكل',
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 36,
+              fontSize: 28,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              // المكاسب الإجمالية (كل الدخل)
+              // ط§ظ„ظ…ظƒط§ط³ط¨ ط§ظ„ط¥ط¬ظ…ط§ظ„ظٹط© (ظƒظ„ ط§ظ„ط¯ط®ظ„)
               _buildBalanceInfo(
-                'المكاسب الإجمالية',
-                '${_financialSummary.totalEarnings.toStringAsFixed(0)} ₪',
+                AppStrings.totalEarnings(context), // âœ…
+                '${_financialSummary.totalEarnings.toStringAsFixed(0)} شيكل',
                 Icons.attach_money,
               ),
 
-              // عرض حسب الحالة
+              // ط¹ط±ط¶ ط­ط³ط¨ ط§ظ„ط­ط§ظ„ط©
               if (hasPending)
                 _buildBalanceInfo(
-                  'في انتظار التأكيد',
-                  '${_financialSummary.pendingAmount.toStringAsFixed(0)} ₪',
+                  AppStrings.pendingApproval(context), // âœ…
+                  '${_financialSummary.pendingAmount.toStringAsFixed(0)} شيكل',
                   Icons.pending,
                 ),
 
               if (hasCompleted)
                 _buildBalanceInfo(
-                  'المكاسب المكتملة',
-                  '${_financialSummary.availableBalance.toStringAsFixed(0)} ₪',
+                  AppStrings.completedEarnings(context), // âœ…
+                  '${_financialSummary.availableBalance.toStringAsFixed(0)} شيكل',
                   Icons.check_circle,
                 ),
 
-              // إذا لا يوجد معلق ولا مكتمل
+              // ط¥ط°ط§ ظ„ط§ ظٹظˆط¬ط¯ ظ…ط¹ظ„ظ‚ ظˆظ„ط§ ظ…ظƒطھظ…ظ„
               if (!hasPending && !hasCompleted)
                 _buildBalanceInfo(
-                  'عدد المعاملات',
+                  AppStrings.transactionsCount(context), // âœ…
                   '${_financialSummary.transactionsCount}',
                   Icons.list,
                 ),
@@ -476,24 +485,25 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
       ),
     );
   }
+
   Widget _buildBalanceInfo(String title, String value, IconData icon) {
     return Column(
       children: [
-        Icon(icon, color: Colors.white, size: 20),
-        const SizedBox(height: 5),
+        Icon(icon, color: Colors.white, size: 18),
+        const SizedBox(height: 3),
         Text(
           title,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.8),
-            fontSize: 12,
+            color: Colors.white.withValues(alpha: 0.8),
+            fontSize: 11,
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 1),
         Text(
           value,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -505,51 +515,61 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'الإحصائيات',
-          style: TextStyle(
+        Text(
+          AppStrings.quickStats(context), // âœ…
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 16),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.2,
-          children: [
-            _buildStatCard(
-              title: 'إجمالي المكاسب',
-              value: _financialSummary.formattedTotalEarnings,
-              icon: Icons.attach_money_outlined,
-              color: AppColors.success,
-              iconColor: AppColors.success,
-            ),
-            _buildStatCard(
-              title: 'المسحوبات',
-              value: '${_financialSummary.totalWithdrawals.toStringAsFixed(0)} ₪',
-              icon: Icons.account_balance_wallet_outlined,
-              color: AppColors.secondary,
-              iconColor: AppColors.secondary,
-            ),
-            _buildStatCard(
-              title: 'العمولة المدفوعة',
-              value: '${_financialSummary.commissionPaid.toStringAsFixed(0)} ₪',
-              icon: Icons.percent_outlined,
-              color: AppColors.warning,
-              iconColor: AppColors.warning,
-            ),
-            _buildStatCard(
-              title: 'عدد المعاملات',
-              value: _financialSummary.transactionsCount.toString(),
-              icon: Icons.receipt_long_outlined,
-              color: AppColors.info,
-              iconColor: AppColors.info,
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final crossAxisCount = width >= 960 ? 4 : 2;
+            final ratio = width >= 960 ? 1.35 : 1.25;
+
+            return GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: ratio,
+              children: [
+                _buildStatCard(
+                  title: AppStrings.totalEarnings(context), // âœ…
+                  value: _financialSummary.formattedTotalEarnings,
+                  icon: Icons.attach_money_outlined,
+                  color: AppColors.success,
+                  iconColor: AppColors.success,
+                ),
+                _buildStatCard(
+                  title: AppStrings.withdrawals(context), // âœ…
+                  value:
+                      '${_financialSummary.totalWithdrawals.toStringAsFixed(0)} شيكل',
+                  icon: Icons.account_balance_wallet_outlined,
+                  color: AppColors.secondary,
+                  iconColor: AppColors.secondary,
+                ),
+                _buildStatCard(
+                  title: AppStrings.commissionPaid(context), // âœ…
+                  value:
+                      '${_financialSummary.commissionPaid.toStringAsFixed(0)} شيكل',
+                  icon: Icons.percent_outlined,
+                  color: AppColors.warning,
+                  iconColor: AppColors.warning,
+                ),
+                _buildStatCard(
+                  title: AppStrings.transactionsCount(context), // âœ…
+                  value: _financialSummary.transactionsCount.toString(),
+                  icon: Icons.receipt_long_outlined,
+                  color: AppColors.info,
+                  iconColor: AppColors.info,
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -568,49 +588,49 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
         border: Border.all(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           width: 1,
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.08),
+                color: color.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: color.withOpacity(0.15),
+                  color: color.withValues(alpha: 0.15),
                   width: 1.5,
                 ),
               ),
-              child: Icon(icon, color: iconColor, size: 22),
+              child: Icon(icon, color: iconColor, size: 20),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
               value,
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.w800,
                 height: 1.2,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 13,
+              style: const TextStyle(
+                fontSize: 12,
                 color: AppColors.gray,
                 fontWeight: FontWeight.w500,
               ),
@@ -627,9 +647,9 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'إجراءات سريعة',
-          style: TextStyle(
+        Text(
+          AppStrings.quickActions(context), // âœ…
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -640,32 +660,31 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           runSpacing: 12,
           children: [
             _buildActionButton(
-              text: 'طلب سحب رصيد',
+              text: AppStrings.withdrawalRequest(context), // âœ…
               icon: Icons.account_balance_wallet,
               color: AppColors.primary,
               onTap: _navigateToWithdrawalRequest,
             ),
             _buildActionButton(
-              text: 'جميع المعاملات',
+              text: AppStrings.allTransactions(context), // âœ…
               icon: Icons.list_alt,
               color: AppColors.secondary,
               onTap: _navigateToTransactions,
             ),
             _buildActionButton(
-              text: 'كشف حساب',
+              text: AppStrings.statement(context), // âœ…
               icon: Icons.description,
               color: AppColors.info,
               onTap: () {
-                // TODO: تصدير كشف حساب
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('قريباً...'),
+                  SnackBar(
+                    content: Text(AppStrings.comingSoon(context)), // âœ…
                   ),
                 );
               },
             ),
             _buildActionButton(
-              text: 'الفواتير',
+              text: AppStrings.invoices(context), // âœ…
               icon: Icons.receipt,
               color: AppColors.warning,
               onTap: () {
@@ -696,11 +715,11 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               width: 1.5,
             ),
           ),
-          shadowColor: color.withOpacity(0.1),
+          shadowColor: color.withValues(alpha: 0.1),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -738,21 +757,21 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
             Icon(
               Icons.account_balance_wallet_outlined,
               size: 60,
-              color: AppColors.gray.withOpacity(0.5),
+              color: AppColors.gray.withValues(alpha: 0.5),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'لا توجد معاملات مالية بعد',
-              style: TextStyle(
+            Text(
+              AppStrings.noTransactionsYet(context), // âœ…
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'ستظهر معاملاتك المالية هنا بعد إتمام المناقصات',
+              AppStrings.transactionsWillAppearHere(context), // âœ…
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppColors.gray,
                 fontSize: 14,
               ),
@@ -768,9 +787,9 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'آخر المعاملات',
-              style: TextStyle(
+            Text(
+              AppStrings.recentTransactions(context), // âœ…
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -778,23 +797,24 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
             TextButton(
               onPressed: _navigateToTransactions,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'عرض الكل',
-                    style: TextStyle(
+                    AppStrings.viewAll(context), // âœ…
+                    style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
-                  SizedBox(width: 6),
-                  Icon(Icons.arrow_back_ios_new, size: 14),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_back_ios_new, size: 14),
                 ],
               ),
             ),
@@ -819,13 +839,13 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
           border: Border.all(
-            color: AppColors.lightGray.withOpacity(0.5),
+            color: AppColors.lightGray.withValues(alpha: 0.5),
             width: 1,
           ),
         ),
@@ -835,15 +855,17 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: transaction.statusColor.withOpacity(0.08),
+                color: transaction.statusColor.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: transaction.statusColor.withOpacity(0.2),
+                  color: transaction.statusColor.withValues(alpha: 0.2),
                   width: 1.5,
                 ),
               ),
               child: Icon(
-                transaction.isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+                transaction.isIncome
+                    ? Icons.arrow_downward
+                    : Icons.arrow_upward,
                 color: transaction.statusColor,
                 size: 22,
               ),
@@ -865,12 +887,12 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.calendar_today_outlined,
+                      const Icon(Icons.calendar_today_outlined,
                           size: 14, color: AppColors.gray),
                       const SizedBox(width: 4),
                       Text(
                         transaction.formattedDate,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.gray,
                         ),
@@ -888,7 +910,9 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: transaction.isIncome ? AppColors.success : AppColors.error,
+                    color: transaction.isIncome
+                        ? AppColors.success
+                        : AppColors.error,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -898,10 +922,10 @@ class _ProviderFinancialDashboardState extends State<ProviderFinancialDashboard>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: transaction.statusColor.withOpacity(0.08),
+                    color: transaction.statusColor.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: transaction.statusColor.withOpacity(0.2),
+                      color: transaction.statusColor.withValues(alpha: 0.2),
                     ),
                   ),
                   child: Text(

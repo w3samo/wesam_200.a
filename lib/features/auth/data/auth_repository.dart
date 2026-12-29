@@ -1,20 +1,15 @@
-import 'dart:convert';
-import 'package:dio/dio.dart'; // تأكد من استيراد Dio
+import 'package:dio/dio.dart';
 import 'package:tenders_platform/core/api/api_client.dart';
 import 'package:tenders_platform/core/api/api_endpoints.dart';
 
 class AuthRepository {
   final ApiClient _apiClient = ApiClient();
 
-  // تسجيل الدخول الحقيقي
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
   }) async {
     try {
-      print('🔄 إرسال طلب تسجيل الدخول إلى: ${ApiEndpoints.login}');
-      print('📧 البريد: $email');
-      
       final response = await _apiClient.post(
         ApiEndpoints.login,
         data: {
@@ -22,22 +17,16 @@ class AuthRepository {
           'password': password,
         },
       );
-      
-      print('✅ استجابة تسجيل الدخول: ${response.data}');
-      return response.data;
+
+      _throwIfRequestFailed(response, fallbackMessage: 'Login failed');
+      return _ensureMap(response.data,
+          fallbackMessage: 'Invalid login response');
     } catch (e) {
-      print('❌ خطأ في تسجيل الدخول: $e');
-      if (e is DioException) { // تم تصحيح الاسم
-        print('📊 تفاصيل الخطأ:');
-        print('   Status: ${e.response?.statusCode}');
-        print('   Response: ${e.response?.data}');
-        print('   URL: ${e.requestOptions.uri}');
-      }
+      if (e is DioException) {}
       rethrow;
     }
   }
 
-  // إنشاء حساب حقيقي
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
@@ -52,11 +41,7 @@ class AuthRepository {
     String? specialization,
   }) async {
     try {
-      print('🔄 إرسال طلب إنشاء حساب إلى: ${ApiEndpoints.register}');
-      print('👤 نوع المستخدم: $type');
-      
-      // بناء بيانات التسجيل
-      Map<String, dynamic> registerData = {
+      final Map<String, dynamic> registerData = {
         'name': name,
         'email': email,
         'phone': phone,
@@ -65,7 +50,6 @@ class AuthRepository {
         'type': type,
       };
 
-      // إضافة بيانات إضافية حسب نوع المستخدم
       if (type == 'company') {
         registerData.addAll({
           'bank_name': bankName ?? '',
@@ -79,45 +63,134 @@ class AuthRepository {
         });
       }
 
-      print('📦 بيانات التسجيل: $registerData');
-      
       final response = await _apiClient.post(
         ApiEndpoints.register,
         data: registerData,
       );
-      
-      print('✅ استجابة إنشاء الحساب: ${response.data}');
-      return response.data;
+
+      _throwIfRequestFailed(response, fallbackMessage: 'Register failed');
+      return _ensureMap(response.data,
+          fallbackMessage: 'Invalid register response');
     } catch (e) {
-      print('❌ خطأ في إنشاء الحساب: $e');
-      if (e is DioException) { // تم تصحيح الاسم
-        print('📊 تفاصيل الخطأ:');
-        print('   Status: ${e.response?.statusCode}');
-        print('   Response: ${e.response?.data}');
-        print('   URL: ${e.requestOptions.uri}');
-      }
+      if (e is DioException) {}
       rethrow;
     }
   }
 
-  // الحصول على الملف الشخصي
   Future<Map<String, dynamic>> getProfile() async {
-    try {
-      final response = await _apiClient.get(ApiEndpoints.profile);
-      return response.data;
-    } catch (e) {
-      print('خطأ في جلب الملف الشخصي: $e');
-      rethrow;
-    }
+    final response = await _apiClient.get(ApiEndpoints.profile);
+    _throwIfRequestFailed(response, fallbackMessage: 'Get profile failed');
+    return _ensureMap(response.data,
+        fallbackMessage: 'Invalid profile response');
   }
 
-  // تسجيل الخروج
   Future<void> logout() async {
-    try {
-      await _apiClient.post(ApiEndpoints.logout);
-    } catch (e) {
-      print('خطأ في تسجيل الخروج: $e');
-      rethrow;
+    final response = await _apiClient.post(ApiEndpoints.logout);
+    _throwIfRequestFailed(response, fallbackMessage: 'Logout failed');
+  }
+
+  Future<Map<String, dynamic>> forgotPassword({required String email}) async {
+    final response = await _apiClient.post(
+      '/api/password/forget',
+      data: {'email': email},
+    );
+    _throwIfRequestFailed(response, fallbackMessage: 'Forgot password failed');
+    return _ensureMap(response.data,
+        fallbackMessage: 'Invalid forgot password response');
+  }
+
+  Future<Map<String, dynamic>> verifyResetCode({
+    required String email,
+    required String code,
+  }) async {
+    final response = await _apiClient.post(
+      '/api/password/verify',
+      data: {
+        'email': email,
+        'code': code,
+      },
+    );
+    _throwIfRequestFailed(response,
+        fallbackMessage: 'Verify reset code failed');
+    return _ensureMap(response.data,
+        fallbackMessage: 'Invalid verify reset code response');
+  }
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await _apiClient.post(
+      '/api/password/reset',
+      data: {
+        'email': email,
+        'token': token,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+    _throwIfRequestFailed(response, fallbackMessage: 'Reset password failed');
+    return _ensureMap(response.data,
+        fallbackMessage: 'Invalid reset password response');
+  }
+
+  Future<Map<String, dynamic>> resendResetCode({required String email}) async {
+    final response = await _apiClient.post(
+      '/api/password/resend',
+      data: {'email': email},
+    );
+    _throwIfRequestFailed(response, fallbackMessage: 'Resend code failed');
+    return _ensureMap(response.data,
+        fallbackMessage: 'Invalid resend code response');
+  }
+
+  void _throwIfRequestFailed(Response response,
+      {required String fallbackMessage}) {
+    final statusCode = response.statusCode ?? 0;
+    if (statusCode >= 200 && statusCode < 300) return;
+
+    final serverMessage = _extractServerMessage(response.data);
+    throw DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      type: DioExceptionType.badResponse,
+      message: serverMessage ?? fallbackMessage,
+      error: response.data,
+    );
+  }
+
+  Map<String, dynamic> _ensureMap(dynamic data,
+      {required String fallbackMessage}) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw FormatException(fallbackMessage);
+  }
+
+  String? _extractServerMessage(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final directMessage = data['message']?.toString().trim();
+      if (directMessage != null && directMessage.isNotEmpty) {
+        return directMessage;
+      }
+
+      final errors = data['errors'];
+      if (errors is Map) {
+        for (final value in errors.values) {
+          if (value is List && value.isNotEmpty) {
+            final first = value.first.toString().trim();
+            if (first.isNotEmpty) return first;
+          }
+          if (value != null) {
+            final asText = value.toString().trim();
+            if (asText.isNotEmpty) return asText;
+          }
+        }
+      }
     }
+
+    if (data is String && data.trim().isNotEmpty) return data.trim();
+    return null;
   }
 }

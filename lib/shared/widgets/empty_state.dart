@@ -28,7 +28,7 @@ class EmptyState extends StatelessWidget {
             width: 100,
             height: 100,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: AppColors.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -40,7 +40,7 @@ class EmptyState extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             title,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
               color: AppColors.black,
@@ -50,7 +50,7 @@ class EmptyState extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             subtitle,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 15,
               color: AppColors.gray,
               height: 1.5,
@@ -64,7 +64,8 @@ class EmptyState extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

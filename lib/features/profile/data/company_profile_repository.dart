@@ -7,22 +7,20 @@ class CompanyProfileRepository {
   final AuthService _authService = AuthService();
   final ProfileService _profileService = ProfileService();
 
-  // جلب بيانات الشركة
+  // جلب بيانات طالب الخدمة
   Future<UserModel> getCompanyProfile() async {
     try {
       return await _authService.getProfile();
     } catch (e) {
-      print('Error getting company profile: $e');
       rethrow;
     }
   }
 
-  // تحديث بيانات الشركة
+  // تحديث بيانات طالب الخدمة
   Future<UserModel> updateCompanyProfile(Map<String, dynamic> data) async {
     try {
       return await _authService.updateProfile(data);
     } catch (e) {
-      print('Error updating company profile: $e');
       rethrow;
     }
   }
@@ -40,18 +38,16 @@ class CompanyProfileRepository {
         confirmPassword: confirmPassword,
       );
     } catch (e) {
-      print('Error changing password: $e');
       rethrow;
     }
   }
 
-  // جلب إحصائيات الشركة
+  // جلب إحصائيات طالب الخدمة
   Future<Map<String, dynamic>> getCompanyStats() async {
     try {
-      // يمكن تعديل ProfileService ليدعم الشركات أيضاً
+      // يمكن تعديل ProfileService ليدعم طالبي الخدمة أيضاً
       return await _profileService.getProviderStats();
     } catch (e) {
-      print('Error getting company stats: $e');
       return {
         'total_tenders': 0,
         'active_tenders': 0,
@@ -66,17 +62,16 @@ class CompanyProfileRepository {
     try {
       await _profileService.uploadProfileImage(imagePath);
     } catch (e) {
-      print('Error uploading company logo: $e');
       rethrow;
     }
   }
 
-  // رفع مستندات الشركة
-  Future<void> uploadCompanyDocument(String filePath, String documentType) async {
+  // رفع مستندات طالب الخدمة
+  Future<void> uploadCompanyDocument(
+      String filePath, String documentType) async {
     try {
       await _profileService.uploadDocument(filePath, documentType);
     } catch (e) {
-      print('Error uploading company document: $e');
       rethrow;
     }
   }

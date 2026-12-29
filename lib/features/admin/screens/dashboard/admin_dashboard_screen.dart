@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
 import 'package:tenders_platform/features/admin/screens/dashboard/widgets/recent_activity_item.dart';
 import 'package:tenders_platform/features/admin/screens/dashboard/widgets/stat_card.dart';
-import 'package:universal_html/js.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 import '../../../../core/constants/colors.dart';
 import '../../../../core/utils/storage.dart';
 import '../../models/admin_dashboard_model.dart';
@@ -17,6 +18,8 @@ import '../providers/pending_providers_screen.dart';
 import '../financial/financial_transactions_screen.dart';
 import '../reports/reports_screen.dart';
 
+export 'admin_dashboard_screen.dart' show AdminDashboardScreen;
+
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
 
@@ -29,44 +32,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _currentIndex = 0;
   DateTime? _lastRefreshTime;
 
-  final List<Widget> _screens = [
-    const AdminHomeScreen(),
-    const AdminUsersScreen(),
-    const PendingProvidersScreen(),
-    const FinancialTransactionsScreen(),
-    const ReportsScreen(),
-    const ContractsScreen(),
-    const CommissionStatsScreen(),
-    const FinancialOverviewScreen(),
-  ];
+  List<Widget> _buildScreens(BuildContext context) => [
+        AdminHomeScreen(onLogout: () => _logout(context)),
+        const AdminUsersScreen(),
+        const PendingProvidersScreen(),
+        const FinancialTransactionsScreen(),
+        const ReportsScreen(),
+        const ContractsScreen(),
+        const CommissionStatsScreen(),
+        const FinancialOverviewScreen(),
+      ];
 
-  final List<BottomNavigationBarItem> _bottomNavItems = [
-    const BottomNavigationBarItem(
-      icon: Icon(Icons.dashboard_outlined),
-      activeIcon: Icon(Icons.dashboard),
-      label: 'الرئيسية',
-    ),
-    const BottomNavigationBarItem(
-      icon: Icon(Icons.people_outline),
-      activeIcon: Icon(Icons.people),
-      label: 'المستخدمين',
-    ),
-    const BottomNavigationBarItem(
-      icon: Icon(Icons.business_outlined),
-      activeIcon: Icon(Icons.business),
-      label: 'المزودين',
-    ),
-    const BottomNavigationBarItem(
-      icon: Icon(Icons.attach_money_outlined),
-      activeIcon: Icon(Icons.attach_money),
-      label: 'المالية',
-    ),
-    const BottomNavigationBarItem(
-      icon: Icon(Icons.assessment_outlined),
-      activeIcon: Icon(Icons.assessment),
-      label: 'التقارير',
-    ),
-  ];
+  List<BottomNavigationBarItem> _bottomNavItems(BuildContext context) {
+    return [
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.dashboard_outlined),
+        activeIcon: const Icon(Icons.dashboard),
+        label: AppStrings.home(context),
+      ),
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.people_outline),
+        activeIcon: const Icon(Icons.people),
+        label: AppStrings.users(context),
+      ),
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.business_outlined),
+        activeIcon: const Icon(Icons.business),
+        label: AppStrings.providers(context),
+      ),
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.attach_money_outlined),
+        activeIcon: const Icon(Icons.attach_money),
+        label: AppStrings.financial(context),
+      ),
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.assessment_outlined),
+        activeIcon: const Icon(Icons.assessment),
+        label: AppStrings.reports(context),
+      ),
+    ];
+  }
 
   @override
   void initState() {
@@ -83,10 +88,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> _refreshData() async {
     await _viewModel.loadDashboardStats();
     _lastRefreshTime = DateTime.now();
-    ScaffoldMessenger.of(context as BuildContext).showSnackBar(
-      const SnackBar(
-        content: Text('تم تحديث البيانات'),
-        duration: Duration(seconds: 2),
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppStrings.dataUpdated(context)), // âœ…
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -96,20 +102,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
+        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
         appBar: AppBar(
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'لوحة تحكم المسؤول',
-                style: TextStyle(
+              Text(
+                AppStrings.adminDashboard(context), // âœ…
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               if (_lastRefreshTime != null)
                 Text(
-                  'آخر تحديث: ${_lastRefreshTime!.toString().substring(11, 16)}',
+                  '${AppStrings.lastUpdate(context)}: ${_lastRefreshTime!.toString().substring(11, 16)}', // âœ…
                   style: const TextStyle(
                     fontSize: 12,
                     color: Colors.white70,
@@ -123,64 +130,71 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _refreshData,
-              tooltip: 'تحديث البيانات',
+              tooltip: AppStrings.refreshData(context), // âœ…
+              color: Colors.white,
+            ),
+            IconButton(
+              icon: const Icon(Icons.logout),
+              onPressed: () => _logout(context),
+              tooltip: AppStrings.logout(context), // âœ…
               color: Colors.white,
             ),
             PopupMenuButton<String>(
               iconColor: Colors.white,
               onSelected: (value) {
-                _handleMenuAction(context, value); // تمرير context هنا
+                _handleMenuAction(context, value);
               },
               itemBuilder: (BuildContext context) {
                 return [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'contracts',
                     child: Row(
                       children: [
-                        Icon(Icons.contrast, size: 20),
-                        SizedBox(width: 8),
-                        Text('العقود'),
+                        const Icon(Icons.contrast, size: 20),
+                        const SizedBox(width: 8),
+                        Text(AppStrings.contracts(context)), // âœ…
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'commission',
                     child: Row(
                       children: [
-                        Icon(Icons.bar_chart, size: 20),
-                        SizedBox(width: 8),
-                        Text('إحصائيات العمولة'),
+                        const Icon(Icons.bar_chart, size: 20),
+                        const SizedBox(width: 8),
+                        Text(AppStrings.commissionStats(context)), // âœ…
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'financial_overview',
                     child: Row(
                       children: [
-                        Icon(Icons.money, size: 20),
-                        SizedBox(width: 8),
-                        Text('نظرة مالية شاملة'),
+                        const Icon(Icons.money, size: 20),
+                        const SizedBox(width: 8),
+                        Text(AppStrings.financialOverview(context)), // âœ…
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'certified_providers',
                     child: Row(
                       children: [
-                        Icon(Icons.verified, size: 20),
-                        SizedBox(width: 8),
-                        Text('المزودين المعتمدين'),
+                        const Icon(Icons.verified, size: 20),
+                        const SizedBox(width: 8),
+                        Text(AppStrings.certifiedProviders(context)), // âœ…
                       ],
                     ),
                   ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'logout',
                     child: Row(
                       children: [
-                        Icon(Icons.logout, size: 20, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('تسجيل الخروج', style: TextStyle(color: Colors.red)),
+                        const Icon(Icons.logout, size: 20, color: Colors.red),
+                        const SizedBox(width: 8),
+                        Text(AppStrings.logout(context),
+                            style: const TextStyle(color: Colors.red)), // âœ…
                       ],
                     ),
                   ),
@@ -189,7 +203,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             )
           ],
         ),
-        body: _screens[_currentIndex],
+        body: _buildScreens(context)[_currentIndex],
         bottomNavigationBar: _buildBottomNavigationBar(),
       ),
     );
@@ -200,7 +214,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -213,7 +227,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _currentIndex = index;
           });
         },
-        items: _bottomNavItems,
+        items: _bottomNavItems(context),
         selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.lightGray,
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
@@ -236,19 +250,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       case 'commission':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const CommissionStatsScreen()),
+          MaterialPageRoute(
+              builder: (context) => const CommissionStatsScreen()),
         );
         break;
       case 'financial_overview':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const FinancialOverviewScreen()),
+          MaterialPageRoute(
+              builder: (context) => const FinancialOverviewScreen()),
         );
         break;
       case 'certified_providers':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const CertifiedProvidersScreen()),
+          MaterialPageRoute(
+              builder: (context) => const CertifiedProvidersScreen()),
         );
         break;
       case 'logout':
@@ -261,29 +278,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     showDialog(
       context: parentContext,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('تأكيد تسجيل الخروج'),
-        content: const Text('هل أنت متأكد من تسجيل الخروج؟'),
+        title: Text(AppStrings.confirmLogout(context)), // âœ…
+        content: Text(AppStrings.confirmLogoutMessage(context)), // âœ…
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
+            child: Text(AppStrings.cancel(context)), // âœ…
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(dialogContext); // إغلاق الـ Dialog
+              Navigator.pop(dialogContext);
 
-              // تنظيف بيانات ViewModel أو أي بيانات مستخدم
               _viewModel.logout();
-
-              // مسح الـ storage إذا عندك توكن أو بيانات
               await Storage().clearAll();
-
-              // التوجيه لشاشة تسجيل الدخول مع مسح كل الشاشة السابقة
+              if (!parentContext.mounted) return;
               parentContext.go('/login');
             },
-            child: const Text(
-              'تسجيل الخروج',
-              style: TextStyle(color: Colors.red),
+            child: Text(
+              AppStrings.logout(context), // âœ…
+              style: const TextStyle(color: Colors.red),
             ),
           ),
         ],
@@ -293,21 +306,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 }
 
 class AdminHomeScreen extends StatelessWidget {
-  const AdminHomeScreen({super.key});
+  final VoidCallback? onLogout;
 
-  // دالة عرض تفاصيل النشاط
-  void _showActivityDetails(BuildContext context, Map<String, dynamic> activity) {
+  const AdminHomeScreen({super.key, this.onLogout});
+
+  // ط¯ط§ظ„ط© ط¹ط±ط¶ طھظپط§طµظٹظ„ ط§ظ„ظ†ط´ط§ط· - ظ…ط¹ ط¥ط¶ط§ظپط© context ظƒظ…ط¹ط§ظ…ظ„
+  void _showActivityDetails(
+      BuildContext context, Map<String, dynamic> activity) {
     final type = activity['type'] ?? 'system';
     final fullData = Map<String, dynamic>.from(activity['fullData'] ?? {});
 
-    // === تعريف الدوال المساعدة أولاً ===
+    // === طھط¹ط±ظٹظپ ط§ظ„ط¯ظˆط§ظ„ ط§ظ„ظ…ط³ط§ط¹ط¯ط© ظ…ط¹ طھظ…ط±ظٹط± context ===
 
-    // دالة بناء بطاقة تفصيل (يجب تعريفها أولاً)
+    // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ط¨ط·ط§ظ‚ط© طھظپطµظٹظ„ (طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„)
     Widget buildDetailCard({
       required IconData icon,
       required String title,
       required String value,
       required Color color,
+      required BuildContext context,
     }) {
       return Container(
         decoration: BoxDecoration(
@@ -316,29 +333,29 @@ class AdminHomeScreen extends StatelessWidget {
           border: Border.all(color: Colors.grey[100]!),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Padding(
-          padding: const EdgeInsets.all(14), // زد padding قليلاً
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center, // مركزي المحتوى
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // الصف العلوي: الأيقونة والعنوان
+              // ط§ظ„طµظپ ط§ظ„ط¹ظ„ظˆظٹ: ط§ظ„ط£ظٹظ‚ظˆظ†ط© ظˆط§ظ„ط¹ظ†ظˆط§ظ†
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // الأيقونة
+                  // ط§ظ„ط£ظٹظ‚ظˆظ†ط©
                   Container(
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -349,7 +366,7 @@ class AdminHomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
 
-                  // العنوان
+                  // ط§ظ„ط¹ظ†ظˆط§ظ†
                   Expanded(
                     child: Text(
                       title,
@@ -367,13 +384,13 @@ class AdminHomeScreen extends StatelessWidget {
 
               const SizedBox(height: 8),
 
-              // القيمة (سطر منفصل)
+              // ط§ظ„ظ‚ظٹظ…ط© (ط³ط·ط± ظ…ظ†ظپطµظ„)
               Text(
                 value,
                 style: TextStyle(
-                  fontSize: 15, // حجم أكبر للقيمة
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: color, // استخدم نفس لون الأيقونة
+                  color: color,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -384,49 +401,49 @@ class AdminHomeScreen extends StatelessWidget {
       );
     }
 
-    // دالة الحصول على التصميم
-    Map<String, dynamic> getActivityStyle(String type) {
+    // ط¯ط§ظ„ط© ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„طھطµظ…ظٹظ… - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    Map<String, dynamic> getActivityStyle(String type, BuildContext context) {
       switch (type) {
         case 'user':
           return {
             'icon': Icons.person,
             'color': const Color(0xFF4361EE),
-            'name': 'مستخدم',
+            'name': AppStrings.user(context), // âœ…
           };
         case 'tender':
           return {
             'icon': Icons.gavel,
             'color': const Color(0xFF2E7D32),
-            'name': 'مناقصة',
+            'name': AppStrings.tender(context), // âœ…
           };
         case 'bid':
           return {
             'icon': Icons.attach_money,
             'color': const Color(0xFFF9A826),
-            'name': 'عرض',
+            'name': AppStrings.bid(context), // âœ…
           };
         case 'financial':
           return {
             'icon': Icons.payment,
-            'color': const Color(0xFF9C27B0),
-            'name': 'معاملة',
+            'color': AppColors.primary,
+            'name': AppStrings.transaction(context), // âœ…
           };
         case 'provider':
           return {
             'icon': Icons.business,
             'color': const Color(0xFF00BFA5),
-            'name': 'مزود',
+            'name': AppStrings.provider(context), // âœ…
           };
         default:
           return {
             'icon': Icons.notifications,
             'color': const Color(0xFF757575),
-            'name': 'نشاط',
+            'name': AppStrings.activity(context), // âœ…
           };
       }
     }
 
-    // دالة تنسيق التاريخ
+    // ط¯ط§ظ„ط© طھظ†ط³ظٹظ‚ ط§ظ„طھط§ط±ظٹط® - ظ„ط§ طھط­طھط§ط¬ context
     String formatDate(String dateString) {
       try {
         DateTime date = DateTime.parse(dateString);
@@ -436,7 +453,7 @@ class AdminHomeScreen extends StatelessWidget {
       }
     }
 
-    // دالة لون الحالة
+    // ط¯ط§ظ„ط© ظ„ظˆظ† ط§ظ„ط­ط§ظ„ط© - ظ„ط§ طھط­طھط§ط¬ context
     Color getStatusColor(String status) {
       String statusLower = status.toLowerCase();
       if (statusLower.contains('active') ||
@@ -454,100 +471,115 @@ class AdminHomeScreen extends StatelessWidget {
       }
     }
 
-    // دالة اسم النوع
-    String getActivityTypeName(String type) {
+    // ط¯ط§ظ„ط© ط§ط³ظ… ط§ظ„ظ†ظˆط¹ - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    String getActivityTypeName(String type, BuildContext context) {
       switch (type) {
-        case 'user': return 'مستخدم';
-        case 'tender': return 'مناقصة';
-        case 'bid': return 'عرض';
-        case 'financial': return 'معاملة';
-        case 'provider': return 'مزود';
-        default: return 'نشاط';
+        case 'user':
+          return AppStrings.user(context); // âœ…
+        case 'tender':
+          return AppStrings.tender(context); // âœ…
+        case 'bid':
+          return AppStrings.bid(context); // âœ…
+        case 'financial':
+          return AppStrings.transaction(context); // âœ…
+        case 'provider':
+          return AppStrings.provider(context); // âœ…
+        default:
+          return AppStrings.activity(context); // âœ…
       }
     }
 
-    // دالة بناء بطاقات التفاصيل (تعريفها بعد الدوال الأساسية)
-    List<Widget> buildDetailCards(String type, Map<String, dynamic> data, Color primaryColor) {
+    // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ط¨ط·ط§ظ‚ط§طھ ط§ظ„طھظپط§طµظٹظ„ - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    List<Widget> buildDetailCards(String type, Map<String, dynamic> data,
+        Color primaryColor, BuildContext context) {
       List<Widget> cards = [];
 
-      // الخانة 1: النوع
+      // ط§ظ„ط®ط§ظ†ط© 1: ط§ظ„ظ†ظˆط¹
       cards.add(buildDetailCard(
         icon: Icons.category,
-        title: 'النوع',
-        value: getActivityTypeName(type),
+        title: AppStrings.type(context), // âœ…
+        value: getActivityTypeName(type, context),
         color: primaryColor,
+        context: context,
       ));
 
-      // الخانة 2: المعرف
+      // ط§ظ„ط®ط§ظ†ط© 2: ط§ظ„ظ…ط¹ط±ظپ
       if (data['id'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.tag,
-          title: 'المعرف',
+          title: AppStrings.id(context), // âœ…
           value: '#${data['id']}',
-          color: Colors.blueGrey,
+          color: const Color(0xFF0F5392),
+          context: context,
         ));
       }
 
-      // الخانة 3: التاريخ
+      // ط§ظ„ط®ط§ظ†ط© 3: ط§ظ„طھط§ط±ظٹط®
       if (data['created_at'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.date_range,
-          title: 'التاريخ',
+          title: AppStrings.date(context), // âœ…
           value: formatDate(data['created_at']),
           color: const Color(0xFF6A1B9A),
+          context: context,
         ));
       }
 
-      // الخانة 4: الحالة
+      // ط§ظ„ط®ط§ظ†ط© 4: ط§ظ„ط­ط§ظ„ط©
       if (data['status'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.circle,
-          title: 'الحالة',
+          title: AppStrings.status(context), // âœ…
           value: data['status'],
           color: getStatusColor(data['status']),
+          context: context,
         ));
       }
 
-      // حسب النوع
+      // ط­ط³ط¨ ط§ظ„ظ†ظˆط¹
       if (type == 'user' && data['email'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.email,
-          title: 'البريد',
+          title: AppStrings.email(context), // âœ…
           value: data['email'],
           color: const Color(0xFF00796B),
+          context: context,
         ));
       }
 
       if (type == 'tender' && data['budget'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.attach_money,
-          title: 'الميزانية',
-          value: '${data['budget']} ₪',
+          title: AppStrings.budget(context), // âœ…
+          value: '${data['budget']} شيكل',
           color: Colors.green,
+          context: context,
         ));
       }
 
       if ((type == 'bid' || type == 'financial') && data['amount'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.money,
-          title: 'المبلغ',
-          value: '${data['amount']} ₪',
+          title: AppStrings.amount(context), // âœ…
+          value: '${data['amount']} شيكل',
           color: Colors.green,
+          context: context,
         ));
       }
 
       return cards;
     }
 
-    // دالة التحقق من وجود معلومات إضافية
+    // ط¯ط§ظ„ط© ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ظˆط¬ظˆط¯ ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط© - ظ„ط§ طھط­طھط§ط¬ context
     bool hasAdditionalInfo(Map<String, dynamic> data) {
       return data['notes'] != null ||
           data['reason'] != null ||
           data['phone'] != null;
     }
 
-    // دالة بناء معلومات إضافية
-    List<Widget> buildAdditionalInfo(String type, Map<String, dynamic> data) {
+    // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط© - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    List<Widget> buildAdditionalInfo(
+        String type, Map<String, dynamic> data, BuildContext context) {
       List<Widget> widgets = [];
 
       if (data['notes'] != null) {
@@ -560,7 +592,7 @@ class AdminHomeScreen extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'ملاحظات: ${data['notes']}',
+                  '${AppStrings.notes(context)}: ${data['notes']}', // âœ…
                   style: TextStyle(color: Colors.amber[800]),
                 ),
               ),
@@ -579,7 +611,7 @@ class AdminHomeScreen extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'السبب: ${data['reason']}',
+                  '${AppStrings.reason(context)}: ${data['reason']}', // âœ…
                   style: TextStyle(color: Colors.amber[800]),
                 ),
               ),
@@ -596,7 +628,7 @@ class AdminHomeScreen extends StatelessWidget {
               Icon(Icons.phone, size: 16, color: Colors.amber[700]),
               const SizedBox(width: 8),
               Text(
-                'الهاتف: ${data['phone']}',
+                '${AppStrings.phone(context)}: ${data['phone']}', // âœ…
                 style: TextStyle(color: Colors.amber[800]),
               ),
             ],
@@ -607,9 +639,9 @@ class AdminHomeScreen extends StatelessWidget {
       return widgets;
     }
 
-    // === تنفيذ البوتوم شيت ===
+    // === طھظ†ظپظٹط° ط§ظ„ط¨ظˆطھظˆظ… ط´ظٹطھ ===
 
-    Map<String, dynamic> styleInfo = getActivityStyle(type);
+    Map<String, dynamic> styleInfo = getActivityStyle(type, context);
 
     showModalBottomSheet(
       context: context,
@@ -626,9 +658,10 @@ class AdminHomeScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // === رأس أنيق ===
+              // === ط±ط£ط³ ط£ظ†ظٹظ‚ ===
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 25, horizontal: 25),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 25, horizontal: 25),
                 decoration: BoxDecoration(
                   color: styleInfo['color'],
                   borderRadius: const BorderRadius.only(
@@ -638,7 +671,7 @@ class AdminHomeScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    // أيقونة دائرية بيضاء
+                    // ط£ظٹظ‚ظˆظ†ط© ط¯ط§ط¦ط±ظٹط© ط¨ظٹط¶ط§ط،
                     Container(
                       width: 60,
                       height: 60,
@@ -655,13 +688,14 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(width: 16),
 
-                    // المعلومات الأساسية
+                    // ط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ ط§ظ„ط£ط³ط§ط³ظٹط©
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            activity['title'] ?? 'نشاط جديد',
+                            activity['title'] ??
+                                AppStrings.newActivity(context), // âœ…
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
@@ -678,7 +712,8 @@ class AdminHomeScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                activity['time'] ?? 'الآن',
+                                activity['time'] ??
+                                    AppStrings.now(context), // âœ…
                                 style: const TextStyle(
                                   fontSize: 14,
                                   color: Colors.white70,
@@ -690,9 +725,9 @@ class AdminHomeScreen extends StatelessWidget {
                       ),
                     ),
 
-                    // زر الإغلاق الأنيق
+                    // ط²ط± ط§ظ„ط¥ط؛ظ„ط§ظ‚ ط§ظ„ط£ظ†ظٹظ‚
                     CircleAvatar(
-                      backgroundColor: Colors.white.withOpacity(0.2),
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
                       radius: 20,
                       child: IconButton(
                         onPressed: () => Navigator.pop(context),
@@ -708,13 +743,13 @@ class AdminHomeScreen extends StatelessWidget {
                 ),
               ),
 
-              // === محتوى البطاقة ===
+              // === ظ…ط­طھظˆظ‰ ط§ظ„ط¨ط·ط§ظ‚ط© ===
               Padding(
                 padding: const EdgeInsets.all(25),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // === بطاقة الوصف ===
+                    // === ط¨ط·ط§ظ‚ط© ط§ظ„ظˆطµظپ ===
                     Card(
                       elevation: 2,
                       shape: RoundedRectangleBorder(
@@ -734,7 +769,7 @@ class AdminHomeScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
-                                  'الوصف',
+                                  AppStrings.description(context), // âœ…
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -745,7 +780,9 @@ class AdminHomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              activity['description'] ?? 'لا يوجد وصف مفصل',
+                              activity['description'] ??
+                                  AppStrings.noDetailedDescription(
+                                      context), // âœ…
                               style: const TextStyle(
                                 fontSize: 15,
                                 height: 1.6,
@@ -759,7 +796,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 25),
 
-                    // === عنوان القسم ===
+                    // === ط¹ظ†ظˆط§ظ† ط§ظ„ظ‚ط³ظ… ===
                     Row(
                       children: [
                         Container(
@@ -771,9 +808,9 @@ class AdminHomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Text(
-                          'تفاصيل النشاط',
-                          style: TextStyle(
+                        Text(
+                          AppStrings.activityDetails(context), // âœ…
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             color: Colors.black87,
@@ -784,22 +821,23 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 20),
 
-                    // === شبكة التفاصيل ===
+                    // === ط´ط¨ظƒط© ط§ظ„طھظپط§طµظٹظ„ ===
                     GridView.count(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       crossAxisCount: 2,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      childAspectRatio: 1.8, // زد هذه النسبة
-                      children: buildDetailCards(type, fullData, styleInfo['color']),
+                      childAspectRatio: 1.8,
+                      children: buildDetailCards(
+                          type, fullData, styleInfo['color'], context),
                     ),
 
-                    // === قسم المعلومات الإضافية ===
+                    // === ظ‚ط³ظ… ط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ ط§ظ„ط¥ط¶ط§ظپظٹط© ===
                     if (hasAdditionalInfo(fullData)) ...[
                       const SizedBox(height: 30),
 
-                      // عنوان القسم
+                      // ط¹ظ†ظˆط§ظ† ط§ظ„ظ‚ط³ظ…
                       Row(
                         children: [
                           Container(
@@ -811,9 +849,9 @@ class AdminHomeScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          const Text(
-                            'معلومات إضافية',
-                            style: TextStyle(
+                          Text(
+                            AppStrings.additionalInfo(context), // âœ…
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                               color: Colors.black87,
@@ -824,7 +862,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                       const SizedBox(height: 16),
 
-                      // البطاقة الذهبية
+                      // ط§ظ„ط¨ط·ط§ظ‚ط© ط§ظ„ط°ظ‡ط¨ظٹط©
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -852,7 +890,7 @@ class AdminHomeScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(
-                                    'تفاصيل إضافية',
+                                    AppStrings.extraDetails(context), // âœ…
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
@@ -862,7 +900,7 @@ class AdminHomeScreen extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              ...buildAdditionalInfo(type, fullData),
+                              ...buildAdditionalInfo(type, fullData, context),
                             ],
                           ),
                         ),
@@ -871,9 +909,10 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 30),
 
-                    // === تذييل أنيق ===
+                    // === طھط°ظٹظٹظ„ ط£ظ†ظٹظ‚ ===
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 16, horizontal: 20),
                       decoration: BoxDecoration(
                         color: Colors.grey[50],
                         borderRadius: BorderRadius.circular(15),
@@ -888,7 +927,7 @@ class AdminHomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'تم عرض جميع التفاصيل المتاحة',
+                            AppStrings.allDetailsDisplayed(context), // âœ…
                             style: TextStyle(
                               fontSize: 14,
                               color: Colors.grey[600],
@@ -906,6 +945,7 @@ class AdminHomeScreen extends StatelessWidget {
       ),
     );
   }
+
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
@@ -929,7 +969,8 @@ class AdminHomeScreen extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 15),
                   ),
                   if (subtitle != null)
                     Text(
@@ -941,20 +982,25 @@ class AdminHomeScreen extends StatelessWidget {
             ),
             if (badge != null)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withOpacity(0.15),
+                  color: Colors.redAccent.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   badge,
-                  style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                  style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12),
                 ),
               )
             else
               Text(
                 value,
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: color),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 15, color: color),
               ),
           ],
         ),
@@ -962,63 +1008,50 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildExtraInfo(Map<String, dynamic> data, String type) {
-    final List<Widget> widgets = [];
-    switch (type) {
-      case 'user':
-        if (data['email'] != null) {
-          widgets.add(Text('📧 البريد: ${data['email']}'));
-        }
-        if (data['phone'] != null) {
-          widgets.add(Text('📞 الهاتف: ${data['phone']}'));
-        }
-        break;
-      case 'tender':
-        if (data['budget'] != null) {
-          widgets.add(Text('💰 الميزانية: ${data['budget']} ₪'));
-        }
-        if (data['status'] != null) {
-          widgets.add(Text('📊 الحالة: ${data['status']}'));
-        }
-        break;
-      case 'bid':
-        if (data['tender']?['title'] != null) {
-          widgets.add(Text('📋 المناقصة: ${data['tender']['title']}'));
-        }
-        break;
-    }
-    return widgets;
-  }
+  // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط© - ظ…ط¹ ط¥ط¶ط§ظپط© context ظƒظ…ط¹ط§ظ…ظ„
 
   @override
+  @override
   Widget build(BuildContext context) {
-    return Consumer<AdminDashboardViewModel>(
-      builder: (context, viewModel, child) {
-        final stats = viewModel.dashboardStats;
-        return Scaffold(
-          body: _buildBody(context, viewModel, stats),
-          floatingActionButton: viewModel.isLoading
-              ? null
-              : FloatingActionButton(
-            onPressed: () => viewModel.loadDashboardStats(),
-            backgroundColor: AppColors.primaryDark,
-            child: const Icon(Icons.refresh, color: AppColors.white),
-            tooltip: 'تحديث البيانات',
-          ),
+    // âœ… ظ†ط¶ظٹظپ Builder ظ‡ظ†ط§
+    return Builder(
+      builder: (context) {
+        return Consumer<AdminDashboardViewModel>(
+          builder: (context, viewModel, child) {
+            final stats = viewModel.dashboardStats;
+            return Scaffold(
+              body: DashboardPageBackground(
+                maxWidth: 1200,
+                child: _buildBody(context, viewModel, stats),
+              ),
+              floatingActionButton: viewModel.isLoading
+                  ? null
+                  : FloatingActionButton(
+                      onPressed: () => viewModel.loadDashboardStats(),
+                      backgroundColor: AppColors.primaryDark,
+                      tooltip: AppStrings.refreshData(context),
+                      child: const Icon(Icons.refresh, color: AppColors.white),
+                    ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildBody(BuildContext context, AdminDashboardViewModel viewModel, AdminDashboardStats? stats) {
+  Widget _buildBody(
+    BuildContext context,
+    AdminDashboardViewModel viewModel,
+    AdminDashboardStats? stats,
+  ) {
     if (viewModel.isLoading) {
-      return _buildLoadingState();
+      return _buildLoadingState(context);
     }
     if (viewModel.errorMessage != null) {
-      return _buildErrorState(viewModel);
+      return _buildErrorState(context, viewModel);
     }
     if (stats == null) {
-      return _buildEmptyState(viewModel);
+      return _buildEmptyState(context, viewModel);
     }
     return RefreshIndicator(
       onRefresh: () async => await viewModel.loadDashboardStats(),
@@ -1028,17 +1061,17 @@ class AdminHomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildWelcomeCard(),
+            _buildWelcomeCard(context),
             const SizedBox(height: 20),
-            _buildMainStatsSection(stats),
+            _buildMainStatsSection(context, stats),
             const SizedBox(height: 20),
-            _buildFinancialInfoCard(stats),
+            _buildFinancialInfoCard(context, stats),
             const SizedBox(height: 20),
-            _buildRecentActivitiesSection(viewModel),
+            _buildRecentActivitiesSection(context, viewModel),
             const SizedBox(height: 20),
             _buildQuickActionsSection(context),
             const SizedBox(height: 20),
-            _buildAdditionalStatsCard(stats),
+            _buildAdditionalStatsCard(context, stats),
             const SizedBox(height: 30),
           ],
         ),
@@ -1046,44 +1079,49 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLoadingState() {
+  Widget _buildLoadingState(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(color: AppColors.primary),
+          const CircularProgressIndicator(color: AppColors.primary),
           const SizedBox(height: 20),
-          const Text('جاري تحميل البيانات...', style: TextStyle(fontSize: 16)),
+          Text(AppStrings.loadingData(context),
+              style: const TextStyle(fontSize: 16)), // âœ…
           const SizedBox(height: 10),
           Text(
-            'آخر تحديث: ${DateTime.now().toString().substring(11, 16)}',
-            style: TextStyle(color: AppColors.lightGray),
+            '${AppStrings.lastUpdate(context)}: ${DateTime.now().toString().substring(11, 16)}', // âœ…
+            style: const TextStyle(color: AppColors.lightGray),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildErrorState(AdminDashboardViewModel viewModel) {
+  Widget _buildErrorState(
+    BuildContext context,
+    AdminDashboardViewModel viewModel,
+  ) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.error_outline, size: 80, color: AppColors.error.withOpacity(0.7)),
+          Icon(Icons.error_outline,
+              size: 80, color: AppColors.error.withValues(alpha: 0.7)),
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 40),
             child: Text(
               viewModel.errorMessage!,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, color: AppColors.error),
+              style: const TextStyle(fontSize: 16, color: AppColors.error),
             ),
           ),
           const SizedBox(height: 20),
           ElevatedButton.icon(
             onPressed: () => viewModel.loadDashboardStats(),
             icon: const Icon(Icons.refresh),
-            label: const Text('إعادة المحاولة'),
+            label: Text(AppStrings.retry(context)), // âœ…
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryDark,
               foregroundColor: AppColors.white,
@@ -1094,21 +1132,27 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(AdminDashboardViewModel viewModel) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    AdminDashboardViewModel viewModel,
+  ) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.data_exploration, size: 80, color: AppColors.lightGray),
+          const Icon(Icons.data_exploration,
+              size: 80, color: AppColors.lightGray),
           const SizedBox(height: 20),
-          const Text('لا توجد بيانات متاحة', style: TextStyle(fontSize: 18)),
+          Text(AppStrings.noDataAvailable(context),
+              style: const TextStyle(fontSize: 18)), // âœ…
           const SizedBox(height: 10),
-          Text('يبدو أن النظام لا يحتوي على بيانات بعد', style: TextStyle(color: AppColors.lightGray)),
+          Text(AppStrings.noDataInSystem(context),
+              style: const TextStyle(color: AppColors.lightGray)), // âœ…
           const SizedBox(height: 20),
           ElevatedButton.icon(
             onPressed: () => viewModel.loadDashboardStats(),
             icon: const Icon(Icons.refresh),
-            label: const Text('تحميل البيانات'),
+            label: Text(AppStrings.loadData(context)), // âœ…
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryDark,
               foregroundColor: AppColors.white,
@@ -1119,7 +1163,7 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildWelcomeCard() {
+  Widget _buildWelcomeCard(BuildContext context) {
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -1135,17 +1179,18 @@ class AdminHomeScreen extends StatelessWidget {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppColors.white.withOpacity(0.2),
-                  child: const Icon(Icons.admin_panel_settings, color: AppColors.white),
+                  backgroundColor: AppColors.white.withValues(alpha: 0.2),
+                  child: const Icon(Icons.admin_panel_settings,
+                      color: AppColors.white),
                 ),
                 const SizedBox(width: 15),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'مرحباً بك، المسؤول 👑',
-                        style: TextStyle(
+                      Text(
+                        AppStrings.welcomeAdmin(context), // âœ…
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
                           color: AppColors.white,
@@ -1153,8 +1198,8 @@ class AdminHomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        'آخر دخول: ${DateTime.now().toString().substring(0, 16)}',
-                        style: TextStyle(color: AppColors.white),
+                        '${AppStrings.lastLogin(context)}: ${DateTime.now().toString().substring(0, 16)}', // âœ…
+                        style: const TextStyle(color: AppColors.white),
                       ),
                     ],
                   ),
@@ -1162,9 +1207,9 @@ class AdminHomeScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 15),
-            const Text(
-              'لديك صلاحيات كاملة لإدارة النظام ومتابعة جميع العمليات',
-              style: TextStyle(color: AppColors.white, fontSize: 14),
+            Text(
+              AppStrings.adminPermissions(context), // âœ…
+              style: const TextStyle(color: AppColors.white, fontSize: 14),
             ),
           ],
         ),
@@ -1172,17 +1217,20 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMainStatsSection(AdminDashboardStats stats) {
+  Widget _buildMainStatsSection(
+    BuildContext context,
+    AdminDashboardStats stats,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(Icons.analytics, color: AppColors.primary),
+            const Icon(Icons.analytics, color: AppColors.primary),
             const SizedBox(width: 8),
-            const Text(
-              'الإحصائيات الرئيسية',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              AppStrings.mainStatistics(context), // âœ…
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -1194,16 +1242,16 @@ class AdminHomeScreen extends StatelessWidget {
             double childAspectRatio;
             if (screenWidth < 500) {
               crossAxisCount = 2;
-              childAspectRatio = 1.35;
+              childAspectRatio = 0.95;
             } else if (screenWidth < 800) {
               crossAxisCount = 2;
-              childAspectRatio = 1.45;
+              childAspectRatio = 1.05;
             } else if (screenWidth < 1100) {
               crossAxisCount = 3;
-              childAspectRatio = 1.55;
+              childAspectRatio = 1.15;
             } else {
               crossAxisCount = 4;
-              childAspectRatio = 1.65;
+              childAspectRatio = 1.25;
             }
             return GridView.count(
               shrinkWrap: true,
@@ -1215,62 +1263,67 @@ class AdminHomeScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               children: [
                 StatCard(
-                  title: 'المستخدمون',
+                  title: AppStrings.users(context), // âœ…
                   value: stats.totalUsers.toString(),
                   icon: Icons.people,
                   color: AppColors.info,
-                  subtitle: 'إجمالي المستخدمين',
+                  subtitle: AppStrings.totalUsersSubtitle(context), // âœ…
                 ),
                 StatCard(
-                  title: 'طالبي الخدمة',
+                  title: AppStrings.serviceSeekers(context), // âœ…
                   value: stats.totalCompanies.toString(),
                   icon: Icons.business,
                   color: AppColors.success,
-                  subtitle: 'طالبي الخدمة المسجلين',
+                  subtitle: AppStrings.serviceSeekersSubtitle(context), // âœ…
                 ),
                 StatCard(
-                  title: 'المزودون',
+                  title: AppStrings.providers(context), // âœ…
                   value: stats.totalProviders.toString(),
                   icon: Icons.handyman,
                   color: AppColors.warning,
-                  subtitle: 'مقدمي الخدمة',
-                  badge: stats.pendingProviders > 0 ? '${stats.pendingProviders}' : null,
+                  subtitle: AppStrings.serviceProvidersSubtitle(context), // âœ…
+                  badge: stats.pendingProviders > 0
+                      ? '${stats.pendingProviders}'
+                      : null,
                 ),
                 StatCard(
-                  title: 'المناقصات',
+                  title: AppStrings.tenders(context), // âœ…
                   value: stats.totalTenders.toString(),
                   icon: Icons.gavel,
                   color: AppColors.primary,
-                  subtitle: 'إجمالي المناقصات',
+                  subtitle: AppStrings.totalTendersSubtitle(context), // âœ…
                 ),
                 StatCard(
-                  title: 'المفتوحة',
+                  title: AppStrings.openTenders(context), // âœ…
                   value: stats.openTenders.toString(),
                   icon: Icons.play_arrow,
                   color: AppColors.tenderOpen,
-                  subtitle: 'قيد الاستقبال',
+                  subtitle: AppStrings.openTendersSubtitle(context), // âœ…
                 ),
                 StatCard(
-                  title: 'الممنوحة',
+                  title: AppStrings.awardedTenders(context), // âœ…
                   value: stats.awardedTenders.toString(),
                   icon: Icons.emoji_events,
                   color: AppColors.warning,
-                  subtitle: 'تم إسنادها',
+                  subtitle: AppStrings.awardedTendersSubtitle(context), // âœ…
                 ),
                 StatCard(
-                  title: 'العروض',
+                  title: AppStrings.bids(context), // âœ…
                   value: stats.totalBids.toString(),
                   icon: Icons.attach_money,
                   color: AppColors.primaryLight,
-                  subtitle: 'إجمالي العروض',
+                  subtitle: AppStrings.totalBidsSubtitle(context), // âœ…
                 ),
                 StatCard(
-                  title: 'المعاملات',
+                  title: AppStrings.transactions(context), // âœ…
                   value: stats.totalFinancial.toString(),
                   icon: Icons.payment,
                   color: AppColors.error,
-                  subtitle: 'المعاملات المالية',
-                  badge: stats.pendingFinancial > 0 ? '${stats.pendingFinancial}' : null,
+                  subtitle:
+                      AppStrings.financialTransactionsSubtitle(context), // âœ…
+                  badge: stats.pendingFinancial > 0
+                      ? '${stats.pendingFinancial}'
+                      : null,
                 ),
               ],
             );
@@ -1280,12 +1333,15 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFinancialInfoCard(AdminDashboardStats stats) {
+  Widget _buildFinancialInfoCard(
+    BuildContext context,
+    AdminDashboardStats stats,
+  ) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.lightGray),
+        side: const BorderSide(color: AppColors.lightGray),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1293,11 +1349,11 @@ class AdminHomeScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.monetization_on, color: AppColors.success),
+                const Icon(Icons.monetization_on, color: AppColors.success),
                 const SizedBox(width: 8),
-                const Text(
-                  'المعلومات المالية',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                Text(
+                  AppStrings.financialInfo(context), // âœ…
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -1306,19 +1362,19 @@ class AdminHomeScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildFinancialItem(
-                  title: 'إيرادات المنصة',
-                  value: '${stats.platformRevenue.toStringAsFixed(2)} ₪',
+                  title: AppStrings.platformRevenue(context), // âœ…
+                  value: '${stats.platformRevenue.toStringAsFixed(2)} شيكل',
                   icon: Icons.bar_chart,
                   color: AppColors.success,
                 ),
                 _buildFinancialItem(
-                  title: 'المعاملات المعلقة',
+                  title: AppStrings.pendingTransactions(context), // âœ…
                   value: '${stats.pendingFinancial}',
                   icon: Icons.pending,
                   color: AppColors.warning,
                 ),
                 _buildFinancialItem(
-                  title: 'المعاملات الكلية',
+                  title: AppStrings.totalTransactions(context), // âœ…
                   value: '${stats.totalFinancial}',
                   icon: Icons.check_circle,
                   color: AppColors.info,
@@ -1342,7 +1398,7 @@ class AdminHomeScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: color, size: 20),
@@ -1359,23 +1415,26 @@ class AdminHomeScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           title,
-          style: TextStyle(fontSize: 12, color: AppColors.lightGray),
+          style: const TextStyle(fontSize: 12, color: AppColors.lightGray),
         ),
       ],
     );
   }
 
-  Widget _buildRecentActivitiesSection(AdminDashboardViewModel viewModel) {
+  Widget _buildRecentActivitiesSection(
+    BuildContext context,
+    AdminDashboardViewModel viewModel,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(Icons.history, color: AppColors.info),
+            const Icon(Icons.history, color: AppColors.info),
             const SizedBox(width: 8),
-            const Text(
-              'النشاطات الحديثة',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              AppStrings.recentActivities(context), // âœ…
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -1386,9 +1445,11 @@ class AdminHomeScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxHeight: 300),
             child: ListView.separated(
               shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+              physics: const ClampingScrollPhysics(),
+              primary: false,
               itemCount: viewModel.recentActivities.length,
-              separatorBuilder: (context, index) => Divider(height: 1, color: AppColors.lightGray),
+              separatorBuilder: (context, index) =>
+                  const Divider(height: 1, color: AppColors.lightGray),
               itemBuilder: (context, index) {
                 final activity = viewModel.recentActivities[index];
                 return RecentActivityItem(
@@ -1412,11 +1473,11 @@ class AdminHomeScreen extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.bolt, color: AppColors.warning),
+            const Icon(Icons.bolt, color: AppColors.warning),
             const SizedBox(width: 8),
-            const Text(
-              'إجراءات سريعة',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              AppStrings.quickActions(context), // âœ…
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -1427,40 +1488,84 @@ class AdminHomeScreen extends StatelessWidget {
           children: [
             _buildActionChip(
               icon: Icons.people,
-              label: 'المستخدمين',
+              label: AppStrings.users(context), // âœ…
               color: AppColors.info,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminUsersScreen())),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const AdminUsersScreen())),
             ),
             _buildActionChip(
               icon: Icons.verified_user,
-              label: 'مراجعة المزودين',
+              label: AppStrings.reviewProviders(context), // âœ…
               color: AppColors.warning,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PendingProvidersScreen())),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const PendingProvidersScreen())),
             ),
             _buildActionChip(
               icon: Icons.payment,
-              label: 'المعاملات',
+              label: AppStrings.transactions(context), // âœ…
               color: AppColors.error,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const FinancialTransactionsScreen())),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) =>
+                          const FinancialTransactionsScreen())),
             ),
             _buildActionChip(
               icon: Icons.assessment,
-              label: 'التقارير',
+              label: AppStrings.reports(context), // âœ…
               color: AppColors.primary,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ReportsScreen())),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const ReportsScreen())),
             ),
             _buildActionChip(
               icon: Icons.contrast,
-              label: 'العقود',
+              label: AppStrings.contracts(context), // âœ…
               color: AppColors.success,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ContractsScreen())),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const ContractsScreen())),
+            ),
+            _buildActionChip(
+              icon: Icons.verified,
+              label: AppStrings.certifiedProviders(context), // ✅
+              color: AppColors.success,
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const CertifiedProvidersScreen())),
             ),
             _buildActionChip(
               icon: Icons.bar_chart,
-              label: 'العمولة',
+              label: AppStrings.commission(context), // âœ…
               color: AppColors.tenderInProgress,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const CommissionStatsScreen())),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const CommissionStatsScreen())),
             ),
+            _buildActionChip(
+              icon: Icons.money,
+              label: AppStrings.financialOverview(context), // ✅
+              color: AppColors.info,
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const FinancialOverviewScreen())),
+            ),
+            if (onLogout != null)
+              _buildActionChip(
+                icon: Icons.logout,
+                label: AppStrings.logout(context), // ✅
+                color: Colors.red,
+                onTap: onLogout!,
+              ),
           ],
         ),
       ],
@@ -1479,9 +1584,9 @@ class AdminHomeScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1498,7 +1603,10 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAdditionalStatsCard(AdminDashboardStats stats) {
+  Widget _buildAdditionalStatsCard(
+    BuildContext context,
+    AdminDashboardStats stats,
+  ) {
     return Card(
       elevation: 2,
       child: Padding(
@@ -1508,12 +1616,12 @@ class AdminHomeScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.info, color: AppColors.lightGray),
+                const Icon(Icons.info, color: AppColors.lightGray),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'معلومات إضافية',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    AppStrings.extraDetails(context), // ✅
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1523,57 +1631,69 @@ class AdminHomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
             _buildInfoRow(
               icon: Icons.admin_panel_settings,
-              label: 'المسؤولون:',
+              label: '${AppStrings.admins(context)}:', // âœ…
               value: '${stats.totalAdmins}',
               color: AppColors.primary,
             ),
             _buildInfoRow(
               icon: Icons.check_circle,
-              label: 'المزودون المعتمدون:',
+              label: '${AppStrings.certifiedProviders(context)}:', // âœ…
               value: '${stats.certifiedProviders}',
-              color: stats.certifiedProviders > 0 ? AppColors.success : AppColors.lightGray,
-              badge: stats.certifiedProviders == 0 ? 'لا يوجد' : null,
+              color: stats.certifiedProviders > 0
+                  ? AppColors.success
+                  : AppColors.lightGray,
+              badge: stats.certifiedProviders == 0
+                  ? AppStrings.none(context)
+                  : null, // âœ…
             ),
             _buildInfoRow(
               icon: Icons.pending_actions,
-              label: 'المناقصات المغلقة:',
+              label: '${AppStrings.closedTenders(context)}:', // âœ…
               value: '${stats.closedTenders}',
-              subtitle: 'من إجمالي ${stats.totalTenders} مناقصة',
+              subtitle:
+                  '${AppStrings.outOfTotal(context)} ${stats.totalTenders} ${AppStrings.tenders(context)}', // âœ…
               color: AppColors.lightGray,
             ),
             _buildInfoRow(
               icon: Icons.attach_money,
-              label: 'إجمالي القيمة:',
-              value: _formatRevenue(stats.platformRevenue),
+              label: '${AppStrings.totalValue(context)}:', // âœ…
+              value: _formatRevenue(stats.platformRevenue, context),
               color: AppColors.warning,
             ),
             const SizedBox(height: 8),
             if (stats.totalTenders > 0)
               _buildProgressRow(
-                label: 'نسبة نجاح المناقصات:',
+                label: AppStrings.tenderSuccessRate(context), // âœ…
                 value: (stats.awardedTenders / stats.totalTenders) * 100,
                 icon: Icons.emoji_events,
                 color: AppColors.success,
               ),
             _buildInfoRow(
               icon: Icons.assessment,
-              label: 'معدل العروض/مناقصة:',
-              value: stats.totalTenders > 0 ? '${(stats.totalBids / stats.totalTenders).toStringAsFixed(1)}' : '0',
+              label: '${AppStrings.bidsPerTender(context)}:', // âœ…
+              value: stats.totalTenders > 0
+                  ? (stats.totalBids / stats.totalTenders).toStringAsFixed(1)
+                  : '0',
               color: AppColors.info,
             ),
             _buildInfoRow(
               icon: Icons.pending,
-              label: 'بانتظار المراجعة:',
+              label: '${AppStrings.pendingReview(context)}:', // âœ…
               value: '${stats.pendingProviders}',
               color: AppColors.warning,
-              badge: stats.pendingProviders > 0 ? 'جديد' : null,
+              badge: stats.pendingProviders > 0
+                  ? AppStrings.new_(context)
+                  : null, // âœ…
               onTap: stats.pendingProviders > 0
-                  ? () => Navigator.push(context as BuildContext, MaterialPageRoute(builder: (_) => const PendingProvidersScreen()))
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const PendingProvidersScreen()))
                   : null,
             ),
             _buildInfoRow(
               icon: Icons.payment,
-              label: 'معاملات معلقة:',
+              label: '${AppStrings.pendingTransactions(context)}:', // âœ…
               value: '${stats.pendingFinancial}',
               color: Colors.orange,
             ),
@@ -1652,101 +1772,18 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMiniStat({
-    required String label,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      padding: const EdgeInsets.all(6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 10),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAnalysisRow({
-    required String label,
-    required double value,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 11),
-            ),
-          ),
-          SizedBox(
-            width: 60,
-            child: LinearProgressIndicator(
-              value: value / 100,
-              backgroundColor: Colors.grey[200],
-              color: _getAnalysisColor(value),
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${value.toStringAsFixed(1)}%',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: _getAnalysisColor(value),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Color _getAnalysisColor(double value) {
-    if (value >= 70) return Colors.green;
-    if (value >= 30) return Colors.orange;
-    return Colors.red;
-  }
-
   bool _shouldShowDetailedStats(AdminDashboardStats stats) {
     return stats.totalTenders > 3 ||
         stats.totalUsers > 5 ||
         stats.totalBids > 5;
   }
 
-  String _formatRevenue(double revenue) {
+  String _formatRevenue(double revenue, BuildContext context) {
     if (revenue >= 1000000) {
-      return '${(revenue / 1000000).toStringAsFixed(1)} مليون ₪';
+      return '${(revenue / 1000000).toStringAsFixed(1)} ${AppStrings.millionSYP(context)}'; // âœ…
     } else if (revenue >= 1000) {
-      return '${(revenue / 1000).toStringAsFixed(1)} ألف ₪';
+      return '${(revenue / 1000).toStringAsFixed(1)} ${AppStrings.thousandSYP(context)}'; // âœ…
     }
-    return '${revenue.toStringAsFixed(0)} ₪';
+    return '${revenue.toStringAsFixed(0)} شيكل';
   }
 }

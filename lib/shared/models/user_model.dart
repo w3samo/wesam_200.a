@@ -26,8 +26,7 @@ class UserModel extends Equatable {
     int safeInt(dynamic value) =>
         value is int ? value : int.tryParse(value.toString()) ?? 0;
 
-    String safeString(dynamic value) =>
-        value?.toString() ?? '';
+    String safeString(dynamic value) => value?.toString() ?? '';
 
     return UserModel(
       id: safeInt(json['id']),

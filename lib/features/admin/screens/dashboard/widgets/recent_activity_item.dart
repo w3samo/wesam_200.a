@@ -1,5 +1,6 @@
 // lib/features/admin/screens/dashboard/widgets/recent_activity_item.dart
 import 'package:flutter/material.dart';
+import 'package:tenders_platform/core/constants/colors.dart';
 
 class RecentActivityItem extends StatelessWidget {
   final String title;
@@ -57,11 +58,11 @@ class RecentActivityItem extends StatelessWidget {
         break;
       case 'bid':
         icon = Icons.attach_money;
-        color = Colors.purple;
+        color = AppColors.primary;
         break;
       case 'system':
         icon = Icons.settings;
-        color = Colors.blue;
+        color = const Color(0xFF0F5392);
         break;
       case 'user':
         icon = Icons.person_add;
@@ -75,7 +76,7 @@ class RecentActivityItem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 18, color: color),

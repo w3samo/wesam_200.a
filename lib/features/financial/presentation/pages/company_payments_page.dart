@@ -1,11 +1,15 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
 import 'package:tenders_platform/core/services/payment_service.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
 import 'package:tenders_platform/shared/widgets/empty_state.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 import 'package:tenders_platform/shared/widgets/loading_screen.dart';
+import 'package:tenders_platform/core/services/tender_service.dart';
+
+import '../../../../shared/models/tender_model.dart';
 
 class CompanyPaymentsPage extends StatefulWidget {
   const CompanyPaymentsPage({super.key});
@@ -16,25 +20,25 @@ class CompanyPaymentsPage extends StatefulWidget {
 
 class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   final PaymentService _paymentService = PaymentService();
+  final TenderService _tenderService = TenderService();
 
   bool _isLoading = true;
   bool _hasError = false;
   String _errorMessage = '';
 
-  // بيانات الإحصائيات
+  // ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ
   double _totalSpent = 0.0;
   double _pendingPayments = 0.0;
   double _completedPayments = 0.0;
-  double _upcomingPayments = 0.0;
   int _transactionCount = 0;
   double _averageTransaction = 0.0;
 
-  // البيانات الفعلية من API
+  // ط§ظ„ط¨ظٹط§ظ†ط§طھ ط§ظ„ظپط¹ظ„ظٹط© ظ…ظ† API
   List<dynamic> _transactions = [];
-  List<dynamic> _invoices = [];
 
-  // تبويبات الصفحة
-  int _selectedTab = 0; // 0: نظرة عامة، 1: المعاملات، 2: الفواتير
+  // طھط¨ظˆظٹط¨ط§طھ ط§ظ„طµظپط­ط©
+  int _selectedTab =
+      0; // 0: ظ†ط¸ط±ط© ط¹ط§ظ…ط©طŒ 1: ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھطŒ 2: ط§ظ„ظپظˆط§طھظٹط±
 
   @override
   void initState() {
@@ -49,9 +53,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     });
 
     try {
-      print('📥 بدء تحميل بيانات المدفوعات للشركة...');
-
-      // 1. جلب إحصائيات الشركة
+      // 1. ط¬ظ„ط¨ ط¥ط­طµط§ط¦ظٹط§طھ ط·ط§ظ„ط¨ ط§ظ„ط®ط¯ظ…ط©
       final statsResponse = await _paymentService.getPaymentStats();
 
       if (statsResponse['success'] == true && statsResponse['data'] != null) {
@@ -61,43 +63,35 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           _totalSpent = (stats['totalSpent'] ?? 0.0).toDouble();
           _pendingPayments = (stats['pendingPayments'] ?? 0.0).toDouble();
           _completedPayments = (stats['completedPayments'] ?? 0.0).toDouble();
-          _upcomingPayments = (stats['upcomingPayments'] ?? 0.0).toDouble();
           _transactionCount = stats['transactionCount'] ?? 0;
           _averageTransaction = (stats['averageTransaction'] ?? 0.0).toDouble();
         });
       }
 
-      // 2. جلب معاملات الشركة (التحويلات البنكية)
-      final transactionsResponse = await _paymentService.getFinancialTransactions();
-      if (transactionsResponse['success'] == true && transactionsResponse['data'] != null) {
-        final transactionsData = transactionsResponse['data'] as Map<String, dynamic>;
+      // 2. ط¬ظ„ط¨ ظ…ط¹ط§ظ…ظ„ط§طھ ط·ط§ظ„ط¨ ط§ظ„ط®ط¯ظ…ط© (ط§ظ„طھط­ظˆظٹظ„ط§طھ ط§ظ„ط¨ظ†ظƒظٹط©)
+      final transactionsResponse =
+          await _paymentService.getFinancialTransactions();
+      if (transactionsResponse['success'] == true &&
+          transactionsResponse['data'] != null) {
+        final transactionsData =
+            transactionsResponse['data'] as Map<String, dynamic>;
 
-        // تحقق من بنية الرد
+        // طھط­ظ‚ظ‚ ظ…ظ† ط¨ظ†ظٹط© ط§ظ„ط±ط¯
         if (transactionsData['data'] is List) {
           setState(() {
             _transactions = transactionsData['data'] as List<dynamic>;
           });
-          print('✅ تم جلب ${_transactions.length} معاملة للشركة');
         } else if (transactionsData is List) {
           setState(() {
             _transactions = transactionsData as List<dynamic>;
           });
-          print('✅ تم جلب ${_transactions.length} معاملة مباشرة');
         }
       }
-
-      // 3. الشركة ليس لديها فواتير (الفواتير للموردين)
-      // لذلك لن نعرض تبويب الفواتير للشركة
 
       setState(() {
         _isLoading = false;
       });
-
-      print('🎉 تم تحميل بيانات المدفوعات للشركة بنجاح');
-
     } catch (e) {
-      print('❌ خطأ في تحميل بيانات المدفوعات: $e');
-
       setState(() {
         _hasError = true;
         _errorMessage = e.toString();
@@ -105,48 +99,27 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
       });
     }
   }
+
   Future<void> _refreshData() async {
     await _loadPaymentData();
   }
 
-  Future<void> _testAPI() async {
-    await _paymentService.testPaymentEndpoints();
-  }
-
-  void _navigateToInvoiceDetails(int invoiceId) {
-    context.push('/company/invoices/$invoiceId');
-  }
-
-  void _navigateToUploadProof(int? tenderId) {
-    if (tenderId != null) {
-      context.push('/company/tenders/$tenderId/upload-proof');
-    } else {
-      // يمكن فتح صفحة رفع عامة
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('رفع إيصال دفع'),
-          content: const Text('الرجاء اختيار مناقصة لرفع إيصال الدفع لها.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('حسناً'),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
+  // ط¯ط§ظ„ط© ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ظ…ط­ط¯ط«ط©
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
       case 'paid':
       case 'confirmed':
+      case 'payment_confirmed':
         return AppColors.success;
       case 'pending':
       case 'processing':
+      case 'payment_pending':
         return AppColors.warning;
+      case 'under_review':
+        return AppColors.info;
+      case 'payment_rejected':
+        return AppColors.error;
       case 'upcoming':
       case 'unpaid':
         return AppColors.info;
@@ -158,25 +131,34 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     }
   }
 
+  // ط¯ط§ظ„ط© ظ†طµ ط§ظ„ط­ط§ظ„ط© ط§ظ„ظ…ط­ط¯ط«ط©
   String _getStatusText(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
       case 'paid':
-        return 'مكتمل';
+        return AppStrings.completed(context); // âœ…
+      case 'payment_confirmed':
+        return AppStrings.paymentConfirmed(context); // âœ…
+      case 'under_review':
+        return AppStrings.underReview(context); // âœ…
+      case 'payment_pending':
+        return AppStrings.paymentPending(context); // âœ…
+      case 'payment_rejected':
+        return AppStrings.paymentRejected(context); // âœ…
       case 'pending':
-        return 'قيد المعالجة';
+        return AppStrings.pending(context); // âœ…
       case 'upcoming':
-        return 'قادم';
+        return AppStrings.upcoming(context); // âœ…
       case 'unpaid':
-        return 'غير مدفوع';
+        return AppStrings.unpaid(context); // âœ…
       case 'confirmed':
-        return 'مؤكد';
+        return AppStrings.confirmed(context); // âœ…
       case 'processing':
-        return 'قيد التنفيذ';
+        return AppStrings.processing(context); // âœ…
       case 'failed':
-        return 'فشل';
+        return AppStrings.failed(context); // âœ…
       case 'rejected':
-        return 'مرفوض';
+        return AppStrings.rejected(context); // âœ…
       default:
         return status;
     }
@@ -185,17 +167,17 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   String _getTypeText(String type) {
     switch (type.toLowerCase()) {
       case 'payment':
-        return 'دفعة';
+        return AppStrings.payment(context); // âœ…
       case 'deposit':
-        return 'إيداع';
+        return AppStrings.deposit(context); // âœ…
       case 'withdrawal':
-        return 'سحب';
+        return AppStrings.withdrawal(context); // âœ…
       case 'refund':
-        return 'استرداد';
+        return AppStrings.refund(context); // âœ…
       case 'fee':
-        return 'رسوم';
+        return AppStrings.fee(context); // âœ…
       case 'commission':
-        return 'عمولة';
+        return AppStrings.commission(context); // âœ…
       default:
         return type;
     }
@@ -220,51 +202,150 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     }
   }
 
+  // ط¯ط§ظ„ط© ظ„ط¹ط±ط¶ ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ظ†ط§ظ‚طµط§طھ ط§ظ„طھظٹ طھط­طھط§ط¬ ط±ظپط¹ ط¥ظٹطµط§ظ„
+  Future<void> _showTendersForPayment() async {
+    try {
+      final myTenders = await _tenderService.getMyTenders();
+      final pageContext = context;
+
+      final tendersNeedingPayment = myTenders
+          .where((tender) =>
+              tender.status == TenderModel.paymentPending ||
+              tender.status == TenderModel.paymentRejected)
+          .toList();
+
+      if (tendersNeedingPayment.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppStrings.noTendersForPayment(context)), // âœ…
+            backgroundColor: AppColors.info,
+          ),
+        );
+        return;
+      }
+
+      if (!pageContext.mounted) return;
+      showDialog(
+        context: pageContext,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(AppStrings.selectTenderForReceipt(context)), // âœ…
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: tendersNeedingPayment.length,
+              itemBuilder: (context, index) {
+                final tender = tendersNeedingPayment[index];
+                return ListTile(
+                  leading: tender.status == TenderModel.paymentRejected
+                      ? const Icon(Icons.warning, color: AppColors.error)
+                      : const Icon(Icons.payment, color: AppColors.warning),
+                  title: Text(tender.title),
+                  subtitle: Text(
+                      '${AppStrings.budget(context)}: ${tender.budget.toStringAsFixed(0)} شيكل'), // âœ…
+                  trailing: Chip(
+                    label: Text(
+                      tender.status == TenderModel.paymentRejected
+                          ? AppStrings.rejected(context) // âœ…
+                          : AppStrings.paymentPending(context), // âœ…
+                    ),
+                    backgroundColor:
+                        tender.status == TenderModel.paymentRejected
+                            ? AppColors.error.withValues(alpha: 0.1)
+                            : AppColors.warning.withValues(alpha: 0.1),
+                    labelStyle: TextStyle(
+                      color: tender.status == TenderModel.paymentRejected
+                          ? AppColors.error
+                          : AppColors.warning,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    pageContext.go(
+                      '/company/tenders/${tender.id}/upload-proof',
+                      extra: {'tenderTitle': tender.title},
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(AppStrings.cancel(context)), // âœ…
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${AppStrings.errorOccurred(context)}: $e'), // âœ…
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'المدفوعات والإيرادات',
+        title: AppStrings.paymentsAndRevenue(context), // âœ…
         showBackButton: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.black),
             onPressed: _refreshData,
-            tooltip: 'تحديث',
-          ),
-          IconButton(
-            icon: const Icon(Icons.bug_report, color: AppColors.black),
-            onPressed: _testAPI,
-            tooltip: 'اختبار API',
+            tooltip: AppStrings.refresh(context), // âœ…
           ),
         ],
       ),
-      body: _buildBody(),
+      body: DashboardPageBackground(
+        child: SafeArea(
+          child: _buildBody(),
+        ),
+      ),
     );
   }
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const LoadingScreen(message: 'جاري تحميل البيانات المالية...');
+      return LoadingScreen(
+          message: AppStrings.loadingFinancialData(context)); // âœ…
     }
 
     if (_hasError) {
       return EmptyState(
         icon: Icons.error_outline,
-        title: 'حدث خطأ',
+        title: AppStrings.errorOccurred(context), // âœ…
         subtitle: _errorMessage,
-        actionText: 'إعادة المحاولة',
+        actionText: AppStrings.retry(context), // âœ…
         onAction: _refreshData,
       );
     }
 
     return Column(
       children: [
-        // تبويبات التنقل
-        _buildTabs(),
+        // طھط¨ظˆظٹط¨ط§طھ ط§ظ„طھظ†ظ‚ظ„
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: DashboardSurfaceCard(
+                padding: EdgeInsets.zero,
+                child: _buildTabs(),
+              ),
+            ),
+          ),
+        ),
 
-        // محتوى التبويب المحدد
+        // ظ…ط­طھظˆظ‰ ط§ظ„طھط¨ظˆظٹط¨ ط§ظ„ظ…ط­ط¯ط¯
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refreshData,
@@ -279,127 +360,151 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   }
 
   Widget _buildTabs() {
-    // الشركة ليس لديها فواتير، فقط تبويبان
-    final tabs = ['نظرة عامة', 'المعاملات'];
+    // ط·ط§ظ„ط¨ ط§ظ„ط®ط¯ظ…ط© ظ„ظٹط³ ظ„ط¯ظٹظ‡ط§ ظپظˆط§طھظٹط±طŒ ظپظ‚ط· طھط¨ظˆظٹط¨ط§ظ†
+    final tabs = [
+      AppStrings.overview(context),
+      AppStrings.transactions(context)
+    ]; // âœ…
 
-    return Container(
-      color: AppColors.white,
-      child: Row(
-        children: tabs.asMap().entries.map((entry) {
-          final index = entry.key;
-          final title = entry.value;
-          final isSelected = _selectedTab == index;
+    return Row(
+      children: tabs.asMap().entries.map((entry) {
+        final index = entry.key;
+        final title = entry.value;
+        final isSelected = _selectedTab == index;
 
-          return Expanded(
-            child: InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedTab = index;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isSelected ? AppColors.primary : AppColors.lightGray,
-                      width: isSelected ? 3 : 1,
-                    ),
+        return Expanded(
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                _selectedTab = index;
+              });
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: isSelected ? AppColors.primary : AppColors.lightGray,
+                    width: isSelected ? 3 : 1,
                   ),
                 ),
-                child: Center(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      color: isSelected ? AppColors.primary : AppColors.gray,
-                    ),
+              ),
+              child: Center(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight:
+                        isSelected ? FontWeight.bold : FontWeight.normal,
+                    color: isSelected ? AppColors.primary : AppColors.gray,
                   ),
                 ),
               ),
             ),
-          );
-        }).toList(),
-      ),
+          ),
+        );
+      }).toList(),
     );
   }
+
   Widget _buildOverviewTab() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // إحصائيات سريعة
-          _buildQuickStats(),
-          const SizedBox(height: 24),
-
-          // ملخص المدفوعات
-          _buildPaymentSummary(),
-          const SizedBox(height: 24),
-
-          // آخر المعاملات (مختصرة)
-          _buildRecentTransactionsPreview(),
-          const SizedBox(height: 24),
-
-          // إجراءات سريعة
-          _buildQuickActions(),
-          const SizedBox(height: 20),
-        ],
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildQuickStats(),
+                const SizedBox(height: 24),
+                _buildPaymentSummary(),
+                const SizedBox(height: 24),
+                _buildRecentTransactionsPreview(),
+                const SizedBox(height: 24),
+                _buildQuickActions(),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildQuickStats() {
+    final stats = [
+      (
+        AppStrings.totalSpent(context), // âœ…
+        '${_totalSpent.toStringAsFixed(0)} شيكل',
+        Icons.attach_money_outlined,
+        AppColors.primary
+      ),
+      (
+        AppStrings.pendingAmount(context), // âœ…
+        '${_pendingPayments.toStringAsFixed(0)} شيكل',
+        Icons.pending_actions_outlined,
+        AppColors.warning
+      ),
+      (
+        AppStrings.completedPayments(context), // âœ…
+        '${_completedPayments.toStringAsFixed(0)} شيكل',
+        Icons.check_circle_outline,
+        AppColors.success
+      ),
+      (
+        AppStrings.transactions(context), // âœ…
+        _transactionCount.toString(),
+        Icons.list_alt_outlined,
+        AppColors.info
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'الإحصائيات السريعة',
-          style: TextStyle(
+          AppStrings.quickStats(context), // âœ…
+          style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
             color: AppColors.black,
           ),
         ),
         const SizedBox(height: 16),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 14,
-          childAspectRatio: 1.1,
-          children: [
-            _buildStatCard(
-              title: 'إجمالي المنصرف',
-              value: '${_totalSpent.toStringAsFixed(0)} ₪',
-              icon: Icons.attach_money_outlined,
-              color: AppColors.primary,
-              iconColor: AppColors.primary,
-            ),
-            _buildStatCard(
-              title: 'مبالغ محجوزة',
-              value: '${_pendingPayments.toStringAsFixed(0)} ₪',
-              icon: Icons.pending_actions_outlined,
-              color: AppColors.warning,
-              iconColor: AppColors.warning,
-            ),
-            _buildStatCard(
-              title: 'مدفوعات مكتملة',
-              value: '${_completedPayments.toStringAsFixed(0)} ₪',
-              icon: Icons.check_circle_outline,
-              color: AppColors.success,
-              iconColor: AppColors.success,
-            ),
-            _buildStatCard(
-              title: 'معاملات',
-              value: _transactionCount.toString(),
-              icon: Icons.list_alt_outlined,
-              color: AppColors.info,
-              iconColor: AppColors.info,
-            ),
-          ],
+        DashboardSurfaceCard(
+          padding: const EdgeInsets.all(12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final crossAxisCount = width >= 920 ? 4 : 2;
+              final ratio = width >= 920 ? 2.15 : 2.0;
+
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: stats.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: ratio,
+                ),
+                itemBuilder: (context, index) {
+                  final stat = stats[index];
+                  return _buildStatCard(
+                    title: stat.$1,
+                    value: stat.$2,
+                    icon: stat.$3,
+                    color: stat.$4,
+                    iconColor: stat.$4,
+                  );
+                },
+              );
+            },
+          ),
         ),
       ],
     );
@@ -413,63 +518,62 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     required Color iconColor,
   }) {
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.1),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: color.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
-        border: Border.all(
-          color: color.withOpacity(0.1),
-          width: 1,
-        ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.08),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: color.withOpacity(0.15),
-                  width: 1.5,
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, color: iconColor, size: 17),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.gray,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              child: Icon(icon, color: iconColor, size: 22),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.black,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.black,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.gray,
-                fontWeight: FontWeight.w500,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -482,7 +586,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -492,8 +596,8 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ملخص المدفوعات',
-            style: TextStyle(
+            AppStrings.paymentSummary(context), // âœ…
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               color: AppColors.black,
@@ -501,27 +605,27 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           ),
           const SizedBox(height: 16),
 
-          // رسم بياني مبسط
+          // ط±ط³ظ… ط¨ظٹط§ظ†ظٹ ظ…ط¨ط³ط·
           _buildPaymentChart(),
           const SizedBox(height: 20),
 
-          // تفاصيل النسب
+          // طھظپط§طµظٹظ„ ط§ظ„ظ†ط³ط¨
           Column(
             children: [
               _buildPaymentDetail(
-                'مكتملة',
+                AppStrings.completed(context), // âœ…
                 _completedPayments,
                 _totalSpent,
                 AppColors.success,
               ),
               _buildPaymentDetail(
-                'محجوزة',
+                AppStrings.pendingAmount(context), // âœ…
                 _pendingPayments,
                 _totalSpent,
                 AppColors.warning,
               ),
               _buildPaymentDetail(
-                'متوسط المعاملة',
+                AppStrings.averageTransaction(context), // âœ…
                 _averageTransaction,
                 _totalSpent,
                 AppColors.info,
@@ -541,7 +645,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
 
     return Column(
       children: [
-        // الرسم البياني
+        // ط§ظ„ط±ط³ظ… ط§ظ„ط¨ظٹط§ظ†ظٹ
         Container(
           height: 20,
           decoration: BoxDecoration(
@@ -554,9 +658,9 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                 Expanded(
                   flex: (completedPercent * 100).toInt(),
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: AppColors.success,
-                      borderRadius: const BorderRadius.only(
+                      borderRadius: BorderRadius.only(
                         topLeft: Radius.circular(10),
                         bottomLeft: Radius.circular(10),
                       ),
@@ -572,14 +676,14 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                       borderRadius: pendingPercent == 1
                           ? BorderRadius.circular(10)
                           : completedPercent == 0
-                          ? const BorderRadius.only(
-                        topLeft: Radius.circular(10),
-                        bottomLeft: Radius.circular(10),
-                      )
-                          : const BorderRadius.only(
-                        topRight: Radius.circular(10),
-                        bottomRight: Radius.circular(10),
-                      ),
+                              ? const BorderRadius.only(
+                                  topLeft: Radius.circular(10),
+                                  bottomLeft: Radius.circular(10),
+                                )
+                              : const BorderRadius.only(
+                                  topRight: Radius.circular(10),
+                                  bottomRight: Radius.circular(10),
+                                ),
                     ),
                   ),
                 ),
@@ -588,23 +692,22 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         ),
         const SizedBox(height: 8),
 
-        // المفتاح
+        // ط§ظ„ظ…ظپطھط§ط­
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _buildChartLegend(
-              'مكتملة',
+              AppStrings.completed(context), // âœ…
               AppColors.success,
               completedPercent.toDouble(),
             ),
             _buildChartLegend(
-              'محجوزة',
+              AppStrings.pendingAmount(context), // âœ…
               AppColors.warning,
               pendingPercent.toDouble(),
             ),
           ],
         ),
-
       ],
     );
   }
@@ -623,7 +726,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         const SizedBox(width: 6),
         Text(
           '$label (${(percent * 100).toStringAsFixed(1)}%)',
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12,
             color: AppColors.gray,
           ),
@@ -632,7 +735,9 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     );
   }
 
-  Widget _buildPaymentDetail(String label, double amount, double total, Color color, {bool showPercent = true}) {
+  Widget _buildPaymentDetail(
+      String label, double amount, double total, Color color,
+      {bool showPercent = true}) {
     final percent = total > 0 ? (amount / total * 100) : 0;
 
     return Padding(
@@ -653,7 +758,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
               const SizedBox(width: 8),
               Text(
                 label,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14,
                   color: AppColors.black,
                   fontWeight: FontWeight.w500,
@@ -665,8 +770,8 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${amount.toStringAsFixed(0)} ₪',
-                style: TextStyle(
+                '${amount.toStringAsFixed(0)} شيكل',
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: AppColors.black,
@@ -675,7 +780,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
               if (showPercent)
                 Text(
                   '${percent.toStringAsFixed(1)}%',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.gray,
                   ),
@@ -697,8 +802,8 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'آخر المعاملات',
-              style: TextStyle(
+              AppStrings.recentTransactions(context), // âœ…
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: AppColors.black,
@@ -711,8 +816,8 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                 });
               },
               child: Text(
-                'عرض الكل',
-                style: TextStyle(
+                AppStrings.viewAll(context), // âœ…
+                style: const TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -721,7 +826,6 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           ],
         ),
         const SizedBox(height: 16),
-
         if (recentTransactions.isEmpty)
           Container(
             padding: const EdgeInsets.all(20),
@@ -729,10 +833,10 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
               color: AppColors.white,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
-                'لا توجد معاملات حديثة',
-                style: TextStyle(
+                AppStrings.noRecentTransactions(context), // âœ…
+                style: const TextStyle(
                   color: AppColors.gray,
                 ),
               ),
@@ -749,27 +853,47 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   Widget _buildTransactionsTab() {
     return Column(
       children: [
-        // فلترة المعاملات
         _buildTransactionFilters(),
-
-        // قائمة المعاملات
         Expanded(
           child: _transactions.isEmpty
-              ? EmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: 'لا توجد معاملات',
-            subtitle: 'لم تقم بأي معاملات مالية بعد',
-            actionText: 'تحديث',
-            onAction: _refreshData,
-          )
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    const SizedBox(height: 32),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1100),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: EmptyState(
+                            icon: Icons.receipt_long_outlined,
+                            title: AppStrings.noTransactions(context),
+                            subtitle: AppStrings.noTransactionsYet(context),
+                            actionText: AppStrings.refresh(context),
+                            onAction: _refreshData,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
               : ListView.builder(
-            itemCount: _transactions.length,
-            padding: const EdgeInsets.all(16),
-            itemBuilder: (context, index) {
-              final transaction = _transactions[index];
-              return _buildTransactionCard(transaction);
-            },
-          ),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: _transactions.length,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  itemBuilder: (context, index) {
+                    final transaction = _transactions[index];
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1100),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _buildTransactionCard(transaction),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -777,46 +901,53 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
 
   Widget _buildTransactionFilters() {
     return Container(
-      padding: const EdgeInsets.all(16),
       color: AppColors.white,
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'بحث في المعاملات...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    decoration: InputDecoration(
+                      hintText: AppStrings.searchTransactions(context),
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      filled: true,
+                      fillColor: AppColors.background,
+                    ),
+                  ),
                 ),
-                filled: true,
-                fillColor: AppColors.background,
-              ),
+                const SizedBox(width: 12),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.filter_list),
+                  onSelected: (value) {
+                    // ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'all',
+                      child: Text(AppStrings.allTransactions(context)),
+                    ),
+                    PopupMenuItem(
+                      value: 'completed',
+                      child: Text(AppStrings.completedOnly(context)),
+                    ),
+                    PopupMenuItem(
+                      value: 'pending',
+                      child: Text(AppStrings.pendingOnly(context)),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 12),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.filter_list),
-            onSelected: (value) {
-              // تطبيق الفلتر
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'all',
-                child: Text('جميع المعاملات'),
-              ),
-              const PopupMenuItem(
-                value: 'completed',
-                child: Text('مكتملة فقط'),
-              ),
-              const PopupMenuItem(
-                value: 'pending',
-                child: Text('قيد المعالجة'),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -824,7 +955,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   Widget _buildTransactionCard(dynamic transaction, {bool isPreview = false}) {
     final type = transaction['type']?.toString() ?? 'payment';
 
-    // تحويل المبلغ بشكل آمن إلى double
+    // طھط­ظˆظٹظ„ ط§ظ„ظ…ط¨ظ„ط؛ ط¨ط´ظƒظ„ ط¢ظ…ظ† ط¥ظ„ظ‰ double
     double amount = 0.0;
     if (transaction['amount'] != null) {
       if (transaction['amount'] is int) {
@@ -838,50 +969,55 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
       }
     }
 
-    final description = transaction['description']?.toString() ?? 'معاملة';
-    final date = transaction['created_at']?.toString() ?? 'غير محدد';
+    final description = transaction['description']?.toString() ??
+        AppStrings.transaction(context); // âœ…
+    final date = transaction['created_at']?.toString() ??
+        AppStrings.unknown(context); // âœ…
     final status = transaction['status']?.toString() ?? 'completed';
     final tenderTitle = transaction['tender_title']?.toString();
     final isPositive = type == 'refund' || type == 'withdrawal';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _getStatusColor(status).withValues(alpha: 0.14),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Row(
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: _getStatusColor(status).withOpacity(0.1),
-              borderRadius: BorderRadius.circular(23),
+              color: _getStatusColor(status).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: _getStatusColor(status).withOpacity(0.2),
-                width: 1.5,
+                color: _getStatusColor(status).withValues(alpha: 0.25),
+                width: 1.2,
               ),
             ),
             child: _getTypeIcon(type),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   description,
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: const TextStyle(
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppColors.black,
                   ),
@@ -892,8 +1028,8 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                   const SizedBox(height: 4),
                   Text(
                     tenderTitle,
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: const TextStyle(
+                      fontSize: 12,
                       color: AppColors.gray,
                     ),
                     maxLines: 1,
@@ -903,7 +1039,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.calendar_today,
                       size: 12,
                       color: AppColors.gray,
@@ -911,8 +1047,8 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                     const SizedBox(width: 4),
                     Text(
                       date.length > 10 ? date.substring(0, 10) : date,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: const TextStyle(
+                        fontSize: 11,
                         color: AppColors.gray,
                       ),
                     ),
@@ -920,16 +1056,16 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 2,
+                        vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: _getStatusColor(status).withOpacity(0.1),
+                        color: _getStatusColor(status).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         _getStatusText(status),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           color: _getStatusColor(status),
                           fontWeight: FontWeight.w600,
                         ),
@@ -945,17 +1081,17 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${isPositive ? '+' : '-'}${amount.toStringAsFixed(0)} ₪',
+                '${isPositive ? '+' : '-'}${amount.toStringAsFixed(0)} شيكل',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: isPositive ? AppColors.success : AppColors.error,
                 ),
               ),
               Text(
                 _getTypeText(type),
-                style: TextStyle(
-                  fontSize: 12,
+                style: const TextStyle(
+                  fontSize: 11,
                   color: AppColors.gray,
                 ),
               ),
@@ -965,259 +1101,14 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
       ),
     );
   }
-  Widget _buildInvoicesTab() {
-    return Column(
-      children: [
-        // فلترة الفواتير
-        _buildInvoiceFilters(),
 
-        // قائمة الفواتير
-        Expanded(
-          child: _invoices.isEmpty
-              ? EmptyState(
-            icon: Icons.receipt_outlined,
-            title: 'لا توجد فواتير',
-            subtitle: 'لم يتم إنشاء أي فواتير بعد',
-            actionText: 'تحديث',
-            onAction: _refreshData,
-          )
-              : ListView.builder(
-            itemCount: _invoices.length,
-            padding: const EdgeInsets.all(16),
-            itemBuilder: (context, index) {
-              final invoice = _invoices[index];
-              return _buildInvoiceCard(invoice);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInvoiceFilters() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: AppColors.white,
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'بحث في الفواتير...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: AppColors.background,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.filter_list),
-            onSelected: (value) {
-              // تطبيق الفلتر
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'all',
-                child: Text('جميع الفواتير'),
-              ),
-              const PopupMenuItem(
-                value: 'paid',
-                child: Text('مدفوعة فقط'),
-              ),
-              const PopupMenuItem(
-                value: 'unpaid',
-                child: Text('غير مدفوعة'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInvoiceCard(dynamic invoice) {
-    final invoiceNumber = invoice['invoice_number']?.toString() ?? 'غير معروف';
-
-    // تحويل المبلغ بشكل آمن إلى double
-    double amount = 0.0;
-    if (invoice['amount'] != null) {
-      if (invoice['amount'] is int) {
-        amount = (invoice['amount'] as int).toDouble();
-      } else if (invoice['amount'] is double) {
-        amount = invoice['amount'] as double;
-      } else if (invoice['amount'] is String) {
-        amount = double.tryParse(invoice['amount'].toString()) ?? 0.0;
-      } else if (invoice['amount'] is num) {
-        amount = (invoice['amount'] as num).toDouble();
-      }
-    }
-
-    final description = invoice['description']?.toString() ?? 'فاتورة';
-    final date = invoice['created_at']?.toString() ?? 'غير محدد';
-    final status = invoice['status']?.toString() ?? 'unpaid';
-    final dueDate = invoice['due_date']?.toString();
-    final isPaid = status == 'paid' || status == 'completed';
-
-    return InkWell(
-      onTap: () {
-        final invoiceId = invoice['id'];
-        if (invoiceId != null) {
-          _navigateToInvoiceDetails(invoiceId);
-        }
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: _getStatusColor(status).withOpacity(0.1),
-                borderRadius: BorderRadius.circular(23),
-                border: Border.all(
-                  color: _getStatusColor(status).withOpacity(0.2),
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(
-                isPaid ? Icons.receipt_long_outlined : Icons.receipt_outlined,
-                color: _getStatusColor(status),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'فاتورة #$invoiceNumber',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.black,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _getStatusColor(status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          _getStatusText(status),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: _getStatusColor(status),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.gray,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today,
-                        size: 12,
-                        color: AppColors.gray,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'تاريخ الإصدار: ${date.length > 10 ? date.substring(0, 10) : date}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.gray,
-                        ),
-                      ),
-                      if (dueDate != null) ...[
-                        const SizedBox(width: 12),
-                        Icon(
-                          Icons.event_note,
-                          size: 12,
-                          color: AppColors.gray,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'الاستحقاق: ${dueDate.length > 10 ? dueDate.substring(0, 10) : dueDate}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.gray,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${amount.toStringAsFixed(0)} ₪',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.black,
-                  ),
-                ),
-                Text(
-                  isPaid ? 'مدفوعة' : 'غير مدفوعة',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isPaid ? AppColors.success : AppColors.error,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
   Widget _buildQuickActions() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'إجراءات سريعة',
-          style: TextStyle(
+          AppStrings.quickActions(context), // âœ…
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
             color: AppColors.black,
@@ -1229,29 +1120,30 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           runSpacing: 12,
           children: [
             _buildActionButton(
-              text: 'رفع إيصال دفع',
+              text: AppStrings.uploadReceipt(context), // âœ…
               icon: Icons.cloud_upload_outlined,
               color: AppColors.primary,
-              onTap: () => _navigateToUploadProof(null),
+              onTap: _showTendersForPayment,
             ),
             _buildActionButton(
-              text: 'تحميل تقرير',
+              text: AppStrings.downloadReport(context), // âœ…
               icon: Icons.download_outlined,
               color: AppColors.secondary,
               onTap: () {
-                // تحميل تقرير PDF
+                // طھط­ظ…ظٹظ„ طھظ‚ط±ظٹط± PDF
               },
             ),
             _buildActionButton(
-              text: 'طلب فاتورة',
+              text: AppStrings.requestInvoice(context), // âœ…
               icon: Icons.receipt_long_outlined,
               color: AppColors.success,
               onTap: () async {
                 final invoices = await _paymentService.getMyInvoices();
                 if (invoices['success'] == true) {
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('تم جلب الفواتير بنجاح'),
+                    SnackBar(
+                      content: Text(AppStrings.invoicesFetched(context)), // âœ…
                       backgroundColor: AppColors.success,
                     ),
                   );
@@ -1259,7 +1151,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
               },
             ),
             _buildActionButton(
-              text: 'معاملاتي',
+              text: AppStrings.myTransactions(context), // âœ…
               icon: Icons.list_alt_outlined,
               color: AppColors.info,
               onTap: () {
@@ -1292,11 +1184,11 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               width: 1.5,
             ),
           ),
-          shadowColor: color.withOpacity(0.1),
+          shadowColor: color.withValues(alpha: 0.1),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1306,7 +1198,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
             Expanded(
               child: Text(
                 text,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.black,

@@ -1,6 +1,4 @@
-// financial_model.dart
 import 'dart:ui';
-
 import 'package:intl/intl.dart';
 
 class FinancialTransaction {
@@ -8,12 +6,12 @@ class FinancialTransaction {
   final String description;
   final double amount;
   final double? netAmount;
-  final double? platformFeeProvider; // ← هذه العمولة التي تدفعها أنت
-  final String type; // income, withdrawal, commission, payment
-  final String status; // pending, completed, failed, cancelled
+  final double? platformFeeProvider;
+  final String type;
+  final String status;
   final DateTime createdAt;
   final DateTime? updatedAt;
-  final String? paymentMethod; // bank_transfer, wallet, cash
+  final String? paymentMethod;
   final String? bankReference;
   final String? notes;
   final String? tenderTitle;
@@ -22,12 +20,17 @@ class FinancialTransaction {
   final String? senderName;
   final String? transactionNumber;
 
+  // âœ… ط¥ط¶ط§ظپط© ط§ظ„ط­ظ‚ظˆظ„ ط§ظ„ظ…ظپظ‚ظˆط¯ط©
+  final String? fromUserName;
+  final String? toUserName;
+  final bool canDownloadReceipt;
+
   FinancialTransaction({
     required this.id,
     required this.description,
     required this.amount,
     this.netAmount,
-    this.platformFeeProvider, // ← العمولة التي تدفعها للمنصة
+    this.platformFeeProvider,
     required this.type,
     required this.status,
     required this.createdAt,
@@ -40,16 +43,21 @@ class FinancialTransaction {
     this.recipientName,
     this.senderName,
     this.transactionNumber,
+    // âœ… طھط¹ظٹظٹظ† ط§ظ„ظ‚ظٹظ… ط§ظ„ط¬ط¯ظٹط¯ط©
+    this.fromUserName,
+    this.toUserName,
+    this.canDownloadReceipt = false,
   });
 
   factory FinancialTransaction.fromJson(Map<String, dynamic> json) {
-    // ===== دالة تحويل amount =====
+    // ===== ط¯ط§ظ„ط© طھط­ظˆظٹظ„ amount =====
     double parseAmount(dynamic value) {
       if (value == null) return 0.0;
 
       try {
         if (value is String) {
-          return double.tryParse(value.replaceAll(RegExp(r'[^\d.-]'), '')) ?? 0.0;
+          return double.tryParse(value.replaceAll(RegExp(r'[^\d.-]'), '')) ??
+              0.0;
         } else if (value is num) {
           return value.toDouble();
         } else {
@@ -60,35 +68,38 @@ class FinancialTransaction {
       }
     }
 
-    // ===== إنشاء الوصف =====
+    // ===== ط¥ظ†ط´ط§ط، ط§ظ„ظˆطµظپ =====
     String getDescription() {
       if (json['tender'] != null && json['tender']['title'] != null) {
         final tenderTitle = json['tender']['title'] as String;
-        return 'دفعة - $tenderTitle';
+        return 'ط¯ظپط¹ط© - $tenderTitle';
       }
       if (json['notes'] != null && json['notes'].toString().isNotEmpty) {
         return json['notes'].toString();
       }
-      return 'دفعة مناقصة';
+      return 'ط¯ظپط¹ط© ظ…ظ†ط§ظ‚طµط©';
     }
 
-    // ===== تحويل الحقول الرقمية =====
+    // ===== طھط­ظˆظٹظ„ ط§ظ„ط­ظ‚ظˆظ„ ط§ظ„ط±ظ‚ظ…ظٹط© =====
     final amountValue = parseAmount(json['amount']);
     final netAmountValue = parseAmount(json['net_amount']);
     final platformFeeProviderValue = parseAmount(json['platform_fee_provider']);
 
-    // ===== تحديد النوع =====
+    // ===== طھط­ط¯ظٹط¯ ط§ظ„ظ†ظˆط¹ =====
     String getDisplayType() {
-      final rawType = json['type']?.toString()?.toLowerCase() ?? 'payment';
+      final rawType = json['type']?.toString().toLowerCase() ?? 'payment';
 
-      if (rawType == 'commission' || rawType == 'عمولة') {
+      if (rawType == 'commission' || rawType == 'ط¹ظ…ظˆظ„ط©') {
         return 'commission';
-      } else if (rawType == 'withdrawal' || rawType == 'سحب' || rawType == 'withdraw') {
+      } else if (rawType == 'withdrawal' ||
+          rawType == 'ط³ط­ط¨' ||
+          rawType == 'withdraw') {
         return 'withdrawal';
-      } else if (rawType == 'payment' || rawType == 'دفعة' || rawType == 'income') {
-        return 'income'; // كل ما عدا commission و withdrawal هو دخل
+      } else if (rawType == 'payment' ||
+          rawType == 'ط¯ظپط¹ط©' ||
+          rawType == 'income') {
+        return 'income';
       } else {
-        // إذا كان النوع غير معروف، نفحص إذا كان المبلغ موجب أم سالب
         if (amountValue >= 0) {
           return 'income';
         } else {
@@ -97,16 +108,24 @@ class FinancialTransaction {
       }
     }
 
+    // âœ… ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ from_user ظˆ to_user ظ…ظ† JSON
+    final fromUser = json['from_user'] is Map ? json['from_user'] : null;
+    final toUser = json['to_user'] is Map ? json['to_user'] : null;
+
     return FinancialTransaction(
       id: (json['id'] as num?)?.toInt() ?? 0,
       description: getDescription(),
       amount: amountValue,
       netAmount: netAmountValue > 0 ? netAmountValue : null,
-      platformFeeProvider: platformFeeProviderValue > 0 ? platformFeeProviderValue : null,
+      platformFeeProvider:
+          platformFeeProviderValue > 0 ? platformFeeProviderValue : null,
       type: getDisplayType(),
-      status: (json['status']?.toString()?.toLowerCase() ?? 'pending').replaceAll('_', ''),
+      status: (json['status']?.toString().toLowerCase() ?? 'pending')
+          .replaceAll('_', ''),
       createdAt: DateTime.parse(json['created_at']),
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : null,
       paymentMethod: json['payment_method'] ?? 'bank_transfer',
       bankReference: json['bank_reference']?.toString(),
       notes: json['notes']?.toString(),
@@ -115,11 +134,18 @@ class FinancialTransaction {
       recipientName: json['to_user']?['name']?.toString(),
       senderName: json['from_user']?['name']?.toString(),
       transactionNumber: json['bank_reference']?.toString(),
+      // âœ… طھط¹ظٹظٹظ† ط§ظ„ظ‚ظٹظ… ط§ظ„ط¬ط¯ظٹط¯ط©
+      fromUserName: fromUser?['name']?.toString() ??
+          fromUser?['company_name']?.toString(),
+      toUserName:
+          toUser?['name']?.toString() ?? toUser?['company_name']?.toString(),
+      canDownloadReceipt:
+          json['can_download_receipt'] == true || json['receipt_url'] != null,
     );
   }
 
   String get formattedAmount {
-    return '${amount.toStringAsFixed(0)} ₪';
+    return '${amount.toStringAsFixed(0)} شيكل';
   }
 
   String get formattedDate {
@@ -128,38 +154,38 @@ class FinancialTransaction {
 
   bool get isIncome => type == 'income';
 
-  // العمولة التي تدفعها أنت للمنصة
+  // ط§ظ„ط¹ظ…ظˆظ„ط© ط§ظ„طھظٹ طھط¯ظپط¹ظ‡ط§ ط£ظ†طھ ظ„ظ„ظ…ظ†طµط©
   double get myCommission {
     return platformFeeProvider ?? 0;
   }
 
   String get formattedMyCommission {
-    return '${myCommission.toStringAsFixed(0)} ₪';
+    return '${myCommission.toStringAsFixed(0)} شيكل';
   }
 
   String get arabicType {
     switch (type) {
       case 'income':
-        return 'دخل';
+        return 'ط¯ط®ظ„';
       case 'withdrawal':
-        return 'سحب';
+        return 'ط³ط­ط¨';
       case 'commission':
-        return 'عمولة';
+        return 'ط¹ظ…ظˆظ„ط©';
       default:
-        return 'دفعة';
+        return 'ط¯ظپط¹ط©';
     }
   }
 
   String get arabicStatus {
     switch (status) {
       case 'pending':
-        return 'معلقة';
+        return 'ظ…ط¹ظ„ظ‚ط©';
       case 'completed':
-        return 'مكتملة';
+        return 'ظ…ظƒطھظ…ظ„ط©';
       case 'failed':
-        return 'فشلت';
+        return 'ظپط´ظ„طھ';
       case 'cancelled':
-        return 'ملغاة';
+        return 'ظ…ظ„ط؛ط§ط©';
       default:
         return status;
     }
@@ -186,7 +212,7 @@ class FinancialSummary {
   final double totalWithdrawals;
   final double pendingAmount;
   final double availableBalance;
-  final double commissionPaid; // ← هذه العمولة التي دفعتَها أنت للمنصة
+  final double commissionPaid;
   final int transactionsCount;
   final int pendingTransactions;
   final int completedTransactions;
@@ -196,29 +222,29 @@ class FinancialSummary {
     required this.totalWithdrawals,
     required this.pendingAmount,
     required this.availableBalance,
-    required this.commissionPaid, // ← عمولتك أنت
+    required this.commissionPaid,
     required this.transactionsCount,
     required this.pendingTransactions,
     required this.completedTransactions,
   });
 
-  // إنشاء FinancialSummary من قائمة المعاملات (احسب عمولتك أنت فقط)
-  factory FinancialSummary.fromTransactions(List<FinancialTransaction> transactions) {
+  // ط¥ظ†ط´ط§ط، FinancialSummary ظ…ظ† ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ
+  factory FinancialSummary.fromTransactions(
+      List<FinancialTransaction> transactions) {
     double totalEarnings = 0;
     double totalEarningsCompleted = 0;
     double pendingAmount = 0;
     double totalWithdrawals = 0;
-    double myCommissionPaid = 0; // ← هذا المهم: العمولة التي دفعتَها أنت
+    double myCommissionPaid = 0;
 
     for (var transaction in transactions) {
       final isIncome = transaction.type == 'income';
       final isWithdrawal = transaction.type == 'withdrawal';
-      final isMyCommission = transaction.type == 'commission'; // إذا كانت معاملة عمولة منفصلة
+      final isMyCommission = transaction.type == 'commission';
 
       if (isIncome) {
         totalEarnings += transaction.amount;
 
-        // حساب الدخل حسب الحالة
         if (transaction.status == 'completed') {
           totalEarningsCompleted += transaction.netAmount ?? transaction.amount;
         } else if (transaction.status == 'pending') {
@@ -230,12 +256,11 @@ class FinancialSummary {
         totalWithdrawals += transaction.amount;
       }
 
-      // حساب العمولة التي تدفعها أنت (من platform_fee_provider)
-      if (transaction.platformFeeProvider != null && transaction.platformFeeProvider! > 0) {
+      if (transaction.platformFeeProvider != null &&
+          transaction.platformFeeProvider! > 0) {
         myCommissionPaid += transaction.platformFeeProvider!;
       }
 
-      // أو إذا كانت معاملة عمولة منفصلة
       if (isMyCommission) {
         myCommissionPaid += transaction.amount;
       }
@@ -248,10 +273,12 @@ class FinancialSummary {
       totalWithdrawals: totalWithdrawals,
       pendingAmount: pendingAmount,
       availableBalance: availableBalance,
-      commissionPaid: myCommissionPaid, // ← هذا هو المبلغ الذي تظهر في العمولة المدفوعة
+      commissionPaid: myCommissionPaid,
       transactionsCount: transactions.length,
-      pendingTransactions: transactions.where((t) => t.status == 'pending').length,
-      completedTransactions: transactions.where((t) => t.status == 'completed').length,
+      pendingTransactions:
+          transactions.where((t) => t.status == 'pending').length,
+      completedTransactions:
+          transactions.where((t) => t.status == 'completed').length,
     );
   }
 
@@ -261,7 +288,8 @@ class FinancialSummary {
 
       try {
         if (value is String) {
-          return double.tryParse(value.replaceAll(RegExp(r'[^\d.-]'), '')) ?? 0.0;
+          return double.tryParse(value.replaceAll(RegExp(r'[^\d.-]'), '')) ??
+              0.0;
         } else if (value is num) {
           return value.toDouble();
         } else {
@@ -277,10 +305,11 @@ class FinancialSummary {
       totalWithdrawals: parseDouble(json['total_withdrawals']),
       pendingAmount: parseDouble(json['pending_amount']),
       availableBalance: parseDouble(json['available_balance']),
-      commissionPaid: parseDouble(json['commission_paid']), // ← عمولتك أنت
+      commissionPaid: parseDouble(json['commission_paid']),
       transactionsCount: (json['transactions_count'] as num?)?.toInt() ?? 0,
       pendingTransactions: (json['pending_transactions'] as num?)?.toInt() ?? 0,
-      completedTransactions: (json['completed_transactions'] as num?)?.toInt() ?? 0,
+      completedTransactions:
+          (json['completed_transactions'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -290,36 +319,35 @@ class FinancialSummary {
       totalWithdrawals: 0,
       pendingAmount: 0,
       availableBalance: 0,
-      commissionPaid: 0, // ← صفر
+      commissionPaid: 0,
       transactionsCount: 0,
       pendingTransactions: 0,
       completedTransactions: 0,
     );
   }
 
-  // ===== دوال العرض =====
+  // ===== ط¯ظˆط§ظ„ ط§ظ„ط¹ط±ط¶ =====
   String get formattedTotalEarnings {
-    return '${totalEarnings.toStringAsFixed(0)} ₪';
+    return '${totalEarnings.toStringAsFixed(0)} شيكل';
   }
 
   String get formattedPendingAmount {
-    return '${pendingAmount.toStringAsFixed(0)} ₪';
+    return '${pendingAmount.toStringAsFixed(0)} شيكل';
   }
 
   String get formattedAvailableBalance {
-    return '${availableBalance.toStringAsFixed(0)} ₪';
+    return '${availableBalance.toStringAsFixed(0)} شيكل';
   }
 
-  // ← هذا المهم: عمولتك أنت التي دفعتَها
   String get formattedCommissionPaid {
-    return '${commissionPaid.toStringAsFixed(0)} ₪';
+    return '${commissionPaid.toStringAsFixed(0)} شيكل';
   }
 
   String get formattedTotalWithdrawals {
-    return '${totalWithdrawals.toStringAsFixed(0)} ₪';
+    return '${totalWithdrawals.toStringAsFixed(0)} شيكل';
   }
 
-  // نسبة عمولتك من إجمالي مكاسبك
+  // ظ†ط³ط¨ط© ط¹ظ…ظˆظ„طھظƒ ظ…ظ† ط¥ط¬ظ…ط§ظ„ظٹ ظ…ظƒط§ط³ط¨ظƒ
   double get myCommissionPercentage {
     if (totalEarnings > 0) {
       return (commissionPaid / totalEarnings) * 100;
@@ -331,12 +359,12 @@ class FinancialSummary {
     return '${myCommissionPercentage.toStringAsFixed(1)}%';
   }
 
-  // صافي ربحك بعد خصم عمولتك
+  // طµط§ظپظٹ ط±ط¨ط­ظƒ ط¨ط¹ط¯ ط®طµظ… ط¹ظ…ظˆظ„طھظƒ
   double get myNetEarnings {
     return totalEarnings - commissionPaid - totalWithdrawals;
   }
 
   String get formattedMyNetEarnings {
-    return '${myNetEarnings.toStringAsFixed(0)} ₪';
+    return '${myNetEarnings.toStringAsFixed(0)} شيكل';
   }
 }

@@ -1,7 +1,6 @@
 // lib/core/services/user_switch_service.dart
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:tenders_platform/core/api/api_client.dart';
 import 'package:tenders_platform/core/api/api_endpoints.dart';
@@ -17,8 +16,6 @@ class UserSwitchService {
   Future<Map<String, dynamic>> requestUserTypeSwitch(
       String targetUserType) async {
     try {
-      print('🔄 طلب تحويل نوع المستخدم إلى: $targetUserType');
-
       // جلب نوع المستخدم الحالي
       final currentType = await _storage.getUserType();
       final userData = await _storage.getUserData();
@@ -46,7 +43,6 @@ class UserSwitchService {
           'request_id': data['data']['request_id'],
         });
 
-        print('✅ تم إرسال طلب التحويل بنجاح');
         return {
           'success': true,
           'message': 'تم إرسال طلب التحويل بنجاح',
@@ -56,7 +52,6 @@ class UserSwitchService {
         throw Exception(data['message'] ?? 'فشل في إرسال طلب التحويل');
       }
     } catch (e) {
-      print('❌ خطأ في طلب تحويل نوع المستخدم: $e');
       return {
         'success': false,
         'message': 'تعذر إرسال طلب التحويل: $e',
@@ -103,7 +98,6 @@ class UserSwitchService {
         'message': 'فشل في جلب حالة الطلب',
       };
     } catch (e) {
-      print('❌ خطأ في التحقق من حالة طلب التحويل: $e');
       return {
         'success': false,
         'message': 'تعذر التحقق من حالة الطلب',
@@ -115,14 +109,16 @@ class UserSwitchService {
   Future<Map<String, dynamic>> switchUserTypeDirectly(
       String targetUserType) async {
     try {
-      print('🔄 تحويل نوع المستخدم مباشرة إلى: $targetUserType');
+      final previousUserType = await _storage.getUserType();
+      final userData = await _storage.getUserData();
+      final userMap = userData != null ? jsonDecode(userData) : {};
+
+      if (previousUserType != null && userData != null) {
+        await _storage.saveUserDataForType(previousUserType, userData);
+      }
 
       // حفظ النوع الجديد مؤقتاً
       await _storage.setUserType(targetUserType);
-
-      // إرسال طلب التحويل إلى الخادم
-      final userData = await _storage.getUserData();
-      final userMap = userData != null ? jsonDecode(userData) : {};
 
       final response = await _apiClient.post(
         ApiEndpoints.switchUserTypeDirect,
@@ -135,17 +131,23 @@ class UserSwitchService {
       final data = response.data;
 
       if (data['success'] == true) {
+        final targetSnapshot =
+            await _storage.getUserDataForType(targetUserType);
+        final targetMap =
+            targetSnapshot != null ? jsonDecode(targetSnapshot) : {};
+
         // تحديث بيانات المستخدم مع النوع الجديد
         final updatedUserData = {
+          ...targetMap,
           ...userMap,
           'user_type': targetUserType,
+          'type': targetUserType,
           'is_switched': true,
           'original_user_type': await _storage.getOriginalUserType(),
         };
 
         await _storage.saveUserData(jsonEncode(updatedUserData));
 
-        print('✅ تم تحويل نوع المستخدم بنجاح');
         return {
           'success': true,
           'message': 'تم تحويل نوع المستخدم بنجاح',
@@ -153,11 +155,14 @@ class UserSwitchService {
         };
       } else {
         // استعادة النوع القديم في حالة الفشل
-        await _storage.restoreOriginalUserType();
+        if (previousUserType != null) {
+          await _storage.setUserType(previousUserType);
+        } else {
+          await _storage.restoreOriginalUserType();
+        }
         throw Exception(data['message'] ?? 'فشل في تحويل نوع المستخدم');
       }
     } catch (e) {
-      print('❌ خطأ في تحويل نوع المستخدم: $e');
       // استعادة النوع القديم
       await _storage.restoreOriginalUserType();
       return {
@@ -194,9 +199,14 @@ class UserSwitchService {
       );
 
       // تحديث بيانات المستخدم
+      final originalSnapshot = await _storage.getUserDataForType(originalType);
+      final originalMap =
+          originalSnapshot != null ? jsonDecode(originalSnapshot) : {};
       final updatedUserData = {
+        ...originalMap,
         ...userMap,
         'user_type': originalType,
+        'type': originalType,
         'is_switched': false,
       };
 
@@ -205,14 +215,12 @@ class UserSwitchService {
       // مسح طلب التحويل
       await _storage.clearSwitchRequest();
 
-      print('✅ تم العودة إلى النوع الأصلي بنجاح');
       return {
         'success': true,
         'message': 'تم العودة إلى النوع الأصلي',
         'user_type': originalType,
       };
     } catch (e) {
-      print('❌ خطأ في العودة إلى النوع الأصلي: $e');
       return {
         'success': false,
         'message': 'تعذر العودة إلى النوع الأصلي: $e',
@@ -229,7 +237,7 @@ class UserSwitchService {
       switches.add({
         'type': 'company',
         'title': 'التحول إلى طالب خدمة',
-        'description': 'عرض خدماتك على الشركات الأخرى',
+        'description': 'عرض خدماتك على طالبي الخدمة الأخرى',
         'icon': Icons.business,
         'color': AppColors.secondary,
       });
@@ -256,7 +264,6 @@ class UserSwitchService {
       final data = response.data;
       return data['success'] == true && data['data']['can_switch'] == true;
     } catch (e) {
-      print('❌ خطأ في التحقق من صلاحية التحويل: $e');
       return false;
     }
   }

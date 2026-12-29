@@ -50,6 +50,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
   double _asDouble(dynamic value) {
     if (value == null) return 0.0;
     if (value is num) return value.toDouble();
@@ -88,9 +89,8 @@ class AdminDashboardViewModel extends ChangeNotifier {
           addItem('💰 عرض مالي', '${b['amount']}', b['created_at'], 'bid');
         }
 
-        _recentActivities.sort((a, b) =>
-            DateTime.parse(b['rawTime'])
-                .compareTo(DateTime.parse(a['rawTime'])));
+        _recentActivities.sort((a, b) => DateTime.parse(b['rawTime'])
+            .compareTo(DateTime.parse(a['rawTime'])));
       } else {
         _generateFallbackActivities();
       }
@@ -159,11 +159,11 @@ class AdminDashboardViewModel extends ChangeNotifier {
         'provider_commission': _asDouble(data['provider_commission']),
         'monthly_stats': (data['monthly_stats'] as List<dynamic>? ?? [])
             .map((e) => {
-          ...e,
-          'total_commission': _asDouble(e['total_commission']),
-          'company_commission': _asDouble(e['company_commission']),
-          'provider_commission': _asDouble(e['provider_commission']),
-        })
+                  ...e,
+                  'total_commission': _asDouble(e['total_commission']),
+                  'company_commission': _asDouble(e['company_commission']),
+                  'provider_commission': _asDouble(e['provider_commission']),
+                })
             .toList(),
         'current_month': {
           'commission': _asDouble(data['current_month']?['commission']),
@@ -174,15 +174,32 @@ class AdminDashboardViewModel extends ChangeNotifier {
     }
   }
 
-
   Future<void> loadContracts() async {
     final res = await _adminService.getContracts();
     if (res.success) _contracts = res.data;
   }
 
+// في AdminDashboardViewModel.dart - أصلح دالة loadCertifiedProviders()
   Future<void> loadCertifiedProviders() async {
-    final res = await _adminService.getCertifiedProviders();
-    if (res.success) _certifiedProviders = res.data;
+    try {
+      final res = await _adminService.getCertifiedProviders();
+
+      if (res.success && res.data != null) {
+        _certifiedProviders = res.data!;
+
+        // طباعة للتصحيح
+        if (_certifiedProviders!.isNotEmpty) {
+          final firstProvider = _certifiedProviders!.first;
+          if (firstProvider is Map<String, dynamic>) {}
+        }
+      } else {
+        _certifiedProviders = []; // تأكد أنها ليست null
+      }
+
+      notifyListeners();
+    } catch (e) {
+      _certifiedProviders = []; // تأكد أنها ليست null
+    }
   }
 
   Future<void> refreshData() async {
@@ -200,27 +217,21 @@ class AdminDashboardViewModel extends ChangeNotifier {
   void onActivityTap(Map<String, dynamic> activity) {
     // هنا بتحدد شو بدك تعمل حسب نوع النشاط
     final type = activity['type'];
-    final title = activity['title'];
 
     switch (type) {
       case 'user':
-      // افتح صفحة تفاصيل المستخدم
-        print('فتح تفاصيل المستخدم: $title');
+        // افتح صفحة تفاصيل المستخدم
         break;
       case 'tender':
-      // افتح صفحة تفاصيل المناقصة
-        print('فتح تفاصيل المناقصة: $title');
+        // افتح صفحة تفاصيل المناقصة
         break;
       case 'bid':
-      // افتح صفحة تفاصيل العرض
-        print('فتح تفاصيل العرض: $title');
+        // افتح صفحة تفاصيل العرض
         break;
       case 'financial':
-      // افتح صفحة تفاصيل المعاملة
-        print('فتح تفاصيل المعاملة: $title');
+        // افتح صفحة تفاصيل المعاملة
         break;
       default:
-        print('تفاصيل النشاط: $title');
     }
   }
 }

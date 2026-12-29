@@ -4,53 +4,53 @@ import 'package:tenders_platform/core/constants/colors.dart';
 class LogoHeader extends StatelessWidget {
   final String title;
   final String subtitle;
+  final String logoAssetPath;
 
   const LogoHeader({
     super.key,
     required this.title,
     required this.subtitle,
+    this.logoAssetPath = 'assets/images/logo.png',
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 20),
-        // Logo
-        Container(
-          width: 60,
-          height: 60,
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            borderRadius: BorderRadius.circular(15),
+    return Center(
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          Image.asset(
+            logoAssetPath,
+            width: 168,
+            height: 168,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.image_not_supported_outlined,
+              color: AppColors.primary,
+              size: 56,
+            ),
           ),
-          child: const Icon(
-            Icons.gavel_rounded,
-            color: AppColors.white,
-            size: 32,
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
-        // Title
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primary,
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              color: AppColors.gray,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        // Subtitle
-        Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 16,
-            color: AppColors.gray,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

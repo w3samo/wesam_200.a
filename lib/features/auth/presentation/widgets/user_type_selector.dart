@@ -16,7 +16,7 @@ class UserTypeSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'اختر نوع الحساب',
           style: TextStyle(
             fontSize: 14,
@@ -35,7 +35,7 @@ class UserTypeSelector extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: selectedType == 'company'
-                        ? AppColors.primary.withOpacity(0.1)
+                        ? AppColors.primary.withValues(alpha: 0.1)
                         : AppColors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
@@ -88,7 +88,7 @@ class UserTypeSelector extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: selectedType == 'provider'
-                        ? AppColors.secondary.withOpacity(0.1)
+                        ? AppColors.secondary.withValues(alpha: 0.1)
                         : AppColors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(

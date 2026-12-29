@@ -1,9 +1,9 @@
-// lib/features/dashboard/presentation/pages/company_dashboard.dart
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/tender_service.dart';
 import 'package:tenders_platform/core/services/notification_service.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
@@ -11,10 +11,13 @@ import 'package:tenders_platform/features/dashboard/data/dashboard_repository.da
 import 'package:tenders_platform/shared/models/tender_model.dart';
 import 'package:tenders_platform/shared/models/bid_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 import 'package:tenders_platform/features/tenders/presentation/pages/tender_bids_page.dart';
 import 'package:tenders_platform/features/financial/presentation/pages/company_payments_page.dart';
+import 'package:tenders_platform/features/financial/presentation/pages/payment_proof_upload_page.dart';
+import 'package:tenders_platform/features/tenders/presentation/pages/close_tender_page.dart';
 
-// أنواع الشاشات للتجاوب
+// أنواع الشاشات للتفاعل
 enum ScreenSize { small, medium, large }
 
 class CompanyDashboard extends StatefulWidget {
@@ -40,7 +43,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   List<TenderModel> _recentTenders = [];
   List<BidModel> _recentBids = [];
 
-  Map<int, int> _bidsCounts = {};
+  final Map<int, int> _bidsCounts = {};
   bool _isLoadingBidsCount = false;
 
   bool _isLoading = true;
@@ -50,7 +53,9 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
 
   int _unreadNotifications = 0;
   Timer? _notificationTimer;
-  int _notificationPollingInterval = 60;
+  Timer? _statusPollingTimer;
+  final int _notificationPollingInterval = 60;
+  final int _statusPollingInterval = 30;
 
   @override
   void initState() {
@@ -58,11 +63,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     _tenderService = TenderService();
     _initializeDashboard();
     _startNotificationPolling();
+    _startStatusPolling();
   }
 
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    _statusPollingTimer?.cancel();
     super.dispose();
   }
 
@@ -78,10 +85,84 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     _loadNotificationCount();
     _notificationTimer = Timer.periodic(
       Duration(seconds: _notificationPollingInterval),
-          (timer) {
+      (timer) {
         _loadNotificationCount();
       },
     );
+  }
+
+  void _startStatusPolling() {
+    _statusPollingTimer = Timer.periodic(
+      Duration(seconds: _statusPollingInterval),
+      (timer) {
+        _checkTenderStatusUpdates();
+      },
+    );
+  }
+
+  Future<void> _checkTenderStatusUpdates() async {
+    if (!mounted || _recentTenders.isEmpty || _tenderService == null) return;
+
+    try {
+      bool needsUpdate = false;
+
+      for (var tender in _recentTenders) {
+        // تتبع كل الحالات التي تحتاج تحديث
+        if (tender.isPaymentPending ||
+            tender.isPaymentRejected ||
+            tender.isUnderReview ||
+            tender.isPaymentConfirmed ||
+            tender.isInProgress) {
+          final updatedTender =
+              await _tenderService!.getTenderDetails(tender.id);
+
+          if (updatedTender.status != tender.status) {
+            final index = _recentTenders.indexWhere((t) => t.id == tender.id);
+            if (index != -1) {
+              _recentTenders[index] = updatedTender;
+              needsUpdate = true;
+
+              // إشعارات التحديثات
+              if (mounted) {
+                if (updatedTender.status == TenderModel.underReview) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppStrings.tenderClosed(context)), // ✅
+                      backgroundColor: AppColors.info,
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                } else if (updatedTender.status ==
+                    TenderModel.paymentConfirmed) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppStrings.paymentConfirmed(context)), // ✅
+                      backgroundColor: AppColors.success,
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                } else if (updatedTender.status ==
+                    TenderModel.paymentRejected) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(AppStrings.paymentRejected(context)), // ✅
+                      backgroundColor: AppColors.warning,
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (needsUpdate && mounted) {
+        setState(() {});
+      }
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
+    }
   }
 
   Future<void> _loadNotificationCount() async {
@@ -95,7 +176,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         });
       }
     } catch (e) {
-      print('❌ خطأ في جلب عدد الإشعارات: $e');
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -115,13 +196,11 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
 
   Future<void> _loadUserData() async {
     final userDataString = _storage.getUserData();
-    if (userDataString != null) {
-      try {
-        _userData = jsonDecode(userDataString as String);
-        _companyName = _userData?['name'] ?? 'شركتك';
-      } catch (e) {
-        print('Error parsing user data: $e');
-      }
+    try {
+      _userData = jsonDecode(userDataString as String);
+      _companyName = _userData?['name'] ?? AppStrings.company(context);
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -161,8 +240,6 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         });
       }
     } catch (e) {
-      print('❌ خطأ في تحميل بيانات الداشبورد: $e');
-
       if (!mounted) return;
 
       setState(() {
@@ -181,10 +258,11 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       for (var tender in activeTenders) {
         try {
           final bids = await _dashboardRepository.getProviderBids();
-          final tenderBids = bids.where((bid) => bid.tender?.id == tender.id).toList();
+          final tenderBids =
+              bids.where((bid) => bid.tender?.id == tender.id).toList();
           allRecentBids.addAll(tenderBids);
         } catch (e) {
-          print('Error loading bids for tender ${tender.id}: $e');
+          // Best-effort: failure is intentionally ignored here.
         }
       }
 
@@ -194,7 +272,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         });
       }
     } catch (e) {
-      print('Error loading recent bids: $e');
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -221,8 +299,6 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           await Future.delayed(const Duration(milliseconds: 50));
         }
       }
-    } catch (e) {
-      print('❌ خطأ في جلب عدد العروض: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -237,7 +313,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   void _navigateToCreateTender() => context.push('/company/tenders/create');
   void _navigateToBids() => context.push('/company/bids');
   void _navigateToProfile() => context.push('/company/profile');
-  void _navigateToTenderDetails(int tenderId) => context.push('/company/tenders/$tenderId');
+  void _navigateToTenderDetails(int tenderId) =>
+      context.push('/company/tenders/$tenderId');
   void _navigateToBidDetails(int bidId) => context.push('/company/bids/$bidId');
 
   void _navigateToTenderBids(int tenderId) {
@@ -246,6 +323,45 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         builder: (context) => TenderBidsPage(tenderId: tenderId),
       ),
     );
+  }
+
+  void _navigateToPaymentProofUpload(int tenderId) async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => PaymentProofUploadPage(
+          tenderId: tenderId,
+          tenderTitle: '',
+        ),
+      ),
+    );
+
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppStrings.uploadSuccess(context)), // ✅
+          backgroundColor: AppColors.success,
+        ),
+      );
+      _refreshData();
+    }
+  }
+
+  void _navigateToCloseTender(int tenderId) async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => CloseTenderPage(tenderId: tenderId),
+      ),
+    );
+
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppStrings.tenderClosed(context)), // ✅
+          backgroundColor: AppColors.success,
+        ),
+      );
+      _refreshData();
+    }
   }
 
   void _navigateToNotifications() async {
@@ -258,15 +374,15 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       await _storage.clearUserData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تسجيل الخروج بنجاح'),
+          SnackBar(
+            content: Text(AppStrings.logout(context)), // ✅
             backgroundColor: AppColors.success,
           ),
         );
         context.go('/login');
       }
     } catch (e) {
-      print('Logout error: $e');
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -284,17 +400,20 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'لوحة التحكم',
+        title: AppStrings.dashboard(context), // ✅
         actions: [
           _buildNotificationsButton(),
           IconButton(
-            icon: Icon(Icons.logout_outlined, size: 24, color: AppColors.black),
+            icon: const Icon(Icons.logout_outlined,
+                size: 24, color: AppColors.black),
             onPressed: _logout,
-            tooltip: 'تسجيل الخروج',
+            tooltip: AppStrings.logout(context), // ✅
           ),
         ],
       ),
-      body: _buildBody(),
+      body: DashboardPageBackground(
+        child: _buildBody(),
+      ),
     );
   }
 
@@ -304,12 +423,14 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       children: [
         IconButton(
           icon: Icon(
-            _unreadNotifications > 0 ? Icons.notifications : Icons.notifications_outlined,
+            _unreadNotifications > 0
+                ? Icons.notifications
+                : Icons.notifications_outlined,
             size: 24,
             color: AppColors.black,
           ),
           onPressed: _navigateToNotifications,
-          tooltip: 'الإشعارات',
+          tooltip: AppStrings.notifications(context), // ✅
         ),
         if (_unreadNotifications > 0)
           Positioned(
@@ -324,7 +445,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 border: Border.all(color: Colors.white, width: 2),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -364,29 +485,34 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   Widget _buildDashboardContent() {
     final screenSize = _getScreenSize(context);
 
-    return Container(
-      constraints: BoxConstraints(
-        maxWidth: screenSize == ScreenSize.large ? 1400 : double.infinity,
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: screenSize == ScreenSize.large ? 48 :
-        screenSize == ScreenSize.medium ? 32 : 16,
-        vertical: 24,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildWelcomeSection(),
-          const SizedBox(height: 32),
-          _buildQuickStatsSection(),
-          const SizedBox(height: 32),
-          _buildQuickActionsSection(),
-          const SizedBox(height: 32),
-          if (_recentTenders.isNotEmpty) _buildRecentTendersSection(),
-          const SizedBox(height: 32),
-          if (_recentBids.isNotEmpty) _buildRecentBidsSection(),
-          const SizedBox(height: 32),
-        ],
+    return Center(
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: screenSize == ScreenSize.large ? 1400 : double.infinity,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: screenSize == ScreenSize.large
+              ? 48
+              : screenSize == ScreenSize.medium
+                  ? 32
+                  : 16,
+          vertical: 24,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildWelcomeSection(),
+            const SizedBox(height: 32),
+            _buildQuickStatsSection(),
+            const SizedBox(height: 32),
+            _buildQuickActionsSection(),
+            const SizedBox(height: 32),
+            if (_recentTenders.isNotEmpty) _buildRecentTendersSection(),
+            const SizedBox(height: 32),
+            if (_recentBids.isNotEmpty) _buildRecentBidsSection(),
+            const SizedBox(height: 32),
+          ],
+        ),
       ),
     );
   }
@@ -414,24 +540,27 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
             childAspectRatio: 1.2,
-            children: List.generate(4, (_) => Container(
-              decoration: BoxDecoration(
-                color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(12),
-              ),
-            )),
+            children: List.generate(
+                4,
+                (_) => Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.lightGray,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    )),
           ),
           const SizedBox(height: 24),
           Container(height: 24, width: 120, color: AppColors.lightGray),
           const SizedBox(height: 16),
-          for (int i = 0; i < 4; i++) Container(
-            height: 60,
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: AppColors.lightGray,
-              borderRadius: BorderRadius.circular(12),
+          for (int i = 0; i < 4; i++)
+            Container(
+              height: 60,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.lightGray,
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -444,11 +573,11 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 80, color: AppColors.error),
+            const Icon(Icons.error_outline, size: 80, color: AppColors.error),
             const SizedBox(height: 20),
             Text(
-              'عذراً، حدث خطأ',
-              style: TextStyle(
+              AppStrings.errorOccurred(context), // ✅
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: AppColors.black,
@@ -458,9 +587,9 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Text(
-                'تعذر تحميل البيانات. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.',
+                AppStrings.loadDataFailed(context), // ✅
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppColors.gray,
                   fontSize: 15,
                   height: 1.5,
@@ -471,12 +600,15 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             ElevatedButton.icon(
               onPressed: _refreshData,
               icon: const Icon(Icons.refresh, size: 20),
-              label: const Text('إعادة المحاولة', style: TextStyle(fontSize: 16)),
+              label: Text(AppStrings.retry(context),
+                  style: const TextStyle(fontSize: 16)), // ✅
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 30, vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
                 elevation: 2,
               ),
             ),
@@ -494,8 +626,11 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         final isMedium = screenSize == ScreenSize.medium;
 
         return Container(
-          padding: isLarge ? const EdgeInsets.all(32) :
-          isMedium ? const EdgeInsets.all(24) : const EdgeInsets.all(20),
+          padding: isLarge
+              ? const EdgeInsets.all(32)
+              : isMedium
+                  ? const EdgeInsets.all(24)
+                  : const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [AppColors.primary, AppColors.primaryLight],
@@ -505,7 +640,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             borderRadius: BorderRadius.circular(isLarge ? 30 : 20),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withOpacity(0.25),
+                color: AppColors.primary.withValues(alpha: 0.25),
                 blurRadius: 15,
                 spreadRadius: 2,
                 offset: const Offset(0, 4),
@@ -519,20 +654,29 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'مرحباً بك، $_companyName 👋',
+                      AppStrings.welcomeBackCompany(context, _companyName), // ✅
                       style: TextStyle(
                         color: AppColors.white,
-                        fontSize: isLarge ? 28 : isMedium ? 22 : 20,
+                        fontSize: isLarge
+                            ? 28
+                            : isMedium
+                                ? 22
+                                : 20,
                         fontWeight: FontWeight.w700,
                         height: 1.3,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'لديك $_activeTenders مناقصة نشطة و $_pendingBids عرض تحت المراجعة',
+                      AppStrings.dashboardSummary(
+                          context, _activeTenders, _pendingBids), // ✅
                       style: TextStyle(
-                        color: AppColors.white.withOpacity(0.95),
-                        fontSize: isLarge ? 18 : isMedium ? 16 : 15,
+                        color: AppColors.white.withValues(alpha: 0.95),
+                        fontSize: isLarge
+                            ? 18
+                            : isMedium
+                                ? 16
+                                : 15,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -542,26 +686,33 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
-                          _buildWelcomeStat('مناقصات مكتملة', '$_completedTenders'),
-                          _buildWelcomeStat('إجمالي مناقصات', '$_totalTenders'),
-                          _buildWelcomeStat('إجمالي المنصرف', '${_totalSpent.toStringAsFixed(0)} ₪'),
+                          _buildWelcomeStat(
+                              AppStrings.completedTenders(context),
+                              '$_completedTenders'),
+                          _buildWelcomeStat(AppStrings.totalTenders(context),
+                              '$_totalTenders'),
+                          _buildWelcomeStat(AppStrings.totalSpent(context),
+                              '${_totalSpent.toStringAsFixed(0)} شيكل'),
                         ],
                       ),
                     ] else if (_completedTenders > 0) ...[
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.white.withOpacity(0.15),
+                          color: AppColors.white.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.check_circle, color: Colors.green[300], size: 16),
+                            Icon(Icons.check_circle,
+                                color: Colors.green[300], size: 16),
                             const SizedBox(width: 6),
                             Text(
-                              'أكملت $_completedTenders مناقصة',
+                              AppStrings.completedTendersCount(
+                                  context, _completedTenders), // ✅
                               style: TextStyle(
                                 color: Colors.green[300],
                                 fontSize: 13,
@@ -577,13 +728,21 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               ),
               if (isLarge) const SizedBox(width: 40),
               Container(
-                width: isLarge ? 100 : isMedium ? 80 : 70,
-                height: isLarge ? 100 : isMedium ? 80 : 70,
+                width: isLarge
+                    ? 100
+                    : isMedium
+                        ? 80
+                        : 70,
+                height: isLarge
+                    ? 100
+                    : isMedium
+                        ? 80
+                        : 70,
                 decoration: BoxDecoration(
-                  color: AppColors.white.withOpacity(0.15),
+                  color: AppColors.white.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(isLarge ? 50 : 35),
                   border: Border.all(
-                    color: AppColors.white.withOpacity(0.3),
+                    color: AppColors.white.withValues(alpha: 0.3),
                     width: 2,
                   ),
                 ),
@@ -604,9 +763,9 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.white.withOpacity(0.1),
+        color: AppColors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.white.withOpacity(0.2)),
+        border: Border.all(color: AppColors.white.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,7 +773,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           Text(
             title,
             style: TextStyle(
-              color: AppColors.white.withOpacity(0.8),
+              color: AppColors.white.withValues(alpha: 0.8),
               fontSize: 12,
             ),
           ),
@@ -637,8 +796,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'الإحصائيات السريعة',
-          style: TextStyle(
+          AppStrings.quickStats(context), // ✅
+          style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
             color: AppColors.black,
@@ -646,7 +805,6 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-
         LayoutBuilder(
           builder: (context, constraints) {
             final screenSize = _getScreenSize(context);
@@ -670,7 +828,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 childAspectRatio: screenSize == ScreenSize.large ? 1.0 : 1.1,
               ),
               itemCount: 4,
-              itemBuilder: (context, index) => _buildCompanyResponsiveStatCard(index),
+              itemBuilder: (context, index) =>
+                  _buildCompanyResponsiveStatCard(index),
             );
           },
         ),
@@ -681,26 +840,26 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   Widget _buildCompanyResponsiveStatCard(int index) {
     final List<Map<String, dynamic>> stats = [
       {
-        'title': 'مناقصات نشطة',
+        'title': AppStrings.activeTenders(context),
         'value': _activeTenders.toString(),
         'icon': Icons.assignment_outlined,
         'color': AppColors.primary,
       },
       {
-        'title': 'عروض معلقة',
+        'title': AppStrings.pendingBids(context),
         'value': _pendingBids.toString(),
         'icon': Icons.request_quote_outlined,
         'color': AppColors.warning,
       },
       {
-        'title': 'مكتملة',
+        'title': AppStrings.completed(context),
         'value': _completedTenders.toString(),
         'icon': Icons.check_circle_outline,
         'color': AppColors.success,
       },
       {
-        'title': 'إجمالي المنصرف',
-        'value': '${_totalSpent.toStringAsFixed(0)} ₪',
+        'title': AppStrings.totalSpentShort(context),
+        'value': '${_totalSpent.toStringAsFixed(0)} شيكل',
         'icon': Icons.attach_money_outlined,
         'color': AppColors.info,
       },
@@ -715,9 +874,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       color: data['color'] as Color,
       iconColor: data['color'] as Color,
       onTap: () {
-        if (index == 0 || index == 2) _navigateToTenders();
-        else if (index == 1) _navigateToBids();
-        else _navigateToFinancial();
+        if (index == 0 || index == 2) {
+          _navigateToTenders();
+        } else if (index == 1) {
+          _navigateToBids();
+        } else {
+          _navigateToFinancial();
+        }
       },
     );
   }
@@ -740,18 +903,18 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
           ],
           border: Border.all(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -759,8 +922,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           padding: screenSize == ScreenSize.large
               ? const EdgeInsets.all(24)
               : screenSize == ScreenSize.medium
-              ? const EdgeInsets.all(20)
-              : const EdgeInsets.all(18),
+                  ? const EdgeInsets.all(20)
+                  : const EdgeInsets.all(18),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -769,10 +932,10 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 width: screenSize == ScreenSize.large ? 56 : 46,
                 height: screenSize == ScreenSize.large ? 56 : 46,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.08),
+                  color: color.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: color.withOpacity(0.15),
+                    color: color.withValues(alpha: 0.15),
                     width: 1.5,
                   ),
                 ),
@@ -815,8 +978,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'إجراءات سريعة',
-          style: TextStyle(
+          AppStrings.quickActions(context), // ✅
+          style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
             color: AppColors.black,
@@ -824,7 +987,6 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-
         _buildCompanyResponsiveActionButtons(),
       ],
     );
@@ -834,37 +996,36 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     final screenSize = _getScreenSize(context);
 
     if (screenSize == ScreenSize.large) {
-      // للشاشات الكبيرة - 4 أزرار في صف واحد
       return Row(
         children: _buildCompanyActionButtonsList()
             .map((button) => Expanded(child: button))
             .toList(),
       );
     } else if (screenSize == ScreenSize.medium) {
-      // للشاشات المتوسطة - 2 صفوف من 2 زر
       return Column(
         children: [
           Row(
-            children: _buildCompanyActionButtonsList().sublist(0, 2)
+            children: _buildCompanyActionButtonsList()
+                .sublist(0, 2)
                 .map((button) => Expanded(child: button))
                 .toList(),
           ),
           const SizedBox(height: 12),
           Row(
-            children: _buildCompanyActionButtonsList().sublist(2)
+            children: _buildCompanyActionButtonsList()
+                .sublist(2)
                 .map((button) => Expanded(child: button))
                 .toList(),
           ),
         ],
       );
     } else {
-      // للشاشات الصغيرة - قائمة عمودية
       return Column(
         children: _buildCompanyActionButtonsList()
             .map((button) => Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: button,
-        ))
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: button,
+                ))
             .toList(),
       );
     }
@@ -873,29 +1034,28 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   List<Widget> _buildCompanyActionButtonsList() {
     return [
       _buildCompanyActionButton(
-        text: 'مناقصاتي',
+        text: AppStrings.myTenders(context), // ✅
         icon: Icons.assignment_outlined,
         color: AppColors.primary,
         onTap: _navigateToTenders,
       ),
       _buildCompanyActionButton(
-        text: 'إنشاء مناقصة',
+        text: AppStrings.createTender(context), // ✅
         icon: Icons.add_circle_outline,
         color: AppColors.secondary,
         onTap: _navigateToCreateTender,
       ),
       _buildCompanyActionButton(
-        text: 'الملف الشخصي',
+        text: AppStrings.profile(context), // ✅
         icon: Icons.person_outline,
         color: AppColors.info,
         onTap: _navigateToProfile,
       ),
       _buildCompanyActionButton(
-        text: 'المدفوعات',
+        text: AppStrings.payments(context), // ✅
         icon: Icons.payments_outlined,
         color: AppColors.success,
         onTap: _navigateToFinancial,
-        badgeCount: _unreadNotifications > 0 ? _unreadNotifications : null,
       ),
     ];
   }
@@ -907,94 +1067,90 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     required VoidCallback onTap,
     int? badgeCount,
   }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final screenSize = _getScreenSize(context);
+    final screenSize = _getScreenSize(context);
 
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          child: Stack(
-            children: [
-              ElevatedButton(
-                onPressed: onTap,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.white,
-                  foregroundColor: color,
-                  elevation: 1,
-                  padding: screenSize == ScreenSize.large
-                      ? const EdgeInsets.symmetric(vertical: 22, horizontal: 16)
-                      : screenSize == ScreenSize.medium
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      child: Stack(
+        children: [
+          ElevatedButton(
+            onPressed: onTap,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.white,
+              foregroundColor: color,
+              elevation: 1,
+              padding: screenSize == ScreenSize.large
+                  ? const EdgeInsets.symmetric(vertical: 22, horizontal: 16)
+                  : screenSize == ScreenSize.medium
                       ? const EdgeInsets.symmetric(vertical: 20, horizontal: 12)
-                      : const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: color.withOpacity(0.2),
-                      width: 1.5,
-                    ),
-                  ),
-                  shadowColor: color.withOpacity(0.1),
+                      : const EdgeInsets.symmetric(
+                          vertical: 18, horizontal: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: color.withValues(alpha: 0.2),
+                  width: 1.5,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      icon,
-                      size: screenSize == ScreenSize.large ? 26 : 22,
-                      color: color,
+              ),
+              shadowColor: color.withValues(alpha: 0.1),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: screenSize == ScreenSize.large ? 26 : 22,
+                  color: color,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: screenSize == ScreenSize.large ? 16 : 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.black,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: TextStyle(
-                          fontSize: screenSize == ScreenSize.large ? 16 : 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.black,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (badgeCount != null && badgeCount > 0)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: AppColors.error,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
                     ),
                   ],
                 ),
-              ),
-
-              if (badgeCount != null && badgeCount > 0)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: AppColors.error,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        badgeCount > 9 ? '9+' : '$badgeCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                child: Center(
+                  child: Text(
+                    badgeCount > 9 ? '9+' : '$badgeCount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-            ],
-          ),
-        );
-      },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1006,8 +1162,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'أحدث المناقصات',
-              style: TextStyle(
+              AppStrings.recentTenders(context), // ✅
+              style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: AppColors.black,
@@ -1017,7 +1173,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             TextButton(
               onPressed: _navigateToTenders,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -1026,30 +1183,32 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'عرض الكل',
-                    style: TextStyle(
+                    AppStrings.viewAll(context), // ✅
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.arrow_back_ios_new, size: 14, color: AppColors.primary),
+                  const Icon(Icons.arrow_back_ios_new,
+                      size: 14, color: AppColors.primary),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-
-        if (_isLoadingBidsCount && _recentTenders.any((t) => !_bidsCounts.containsKey(t.id)))
+        if (_isLoadingBidsCount &&
+            _recentTenders.any((t) => !_bidsCounts.containsKey(t.id)))
           Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: AppColors.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+              border:
+                  Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1064,8 +1223,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  'جاري تحميل عدد العروض...',
-                  style: TextStyle(
+                  AppStrings.loadingBidsCount(context), // ✅
+                  style: const TextStyle(
                     color: AppColors.primary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1082,17 +1241,15 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               ],
             ),
           ),
-
         LayoutBuilder(
           builder: (context, constraints) {
             final screenSize = _getScreenSize(context);
 
             if (screenSize == ScreenSize.large) {
-              // للويب - شبكة 2x2
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 24,
                   mainAxisSpacing: 24,
@@ -1104,7 +1261,6 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 },
               );
             } else {
-              // للموبايل والتابلت - قائمة
               return Column(
                 children: _recentTenders.map((tender) {
                   return _buildMobileTenderCard(tender);
@@ -1120,6 +1276,12 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   Widget _buildMobileTenderCard(TenderModel tender) {
     final bidsCount = _bidsCounts[tender.id] ?? 0;
     final isActive = tender.isActive;
+    final isPaymentPending = tender.isPaymentPending;
+    final isPaymentRejected = tender.isPaymentRejected;
+    final isUnderReview = tender.isUnderReview;
+    final isPaymentConfirmed = tender.isPaymentConfirmed;
+    final isReadyForExecution = tender.isReadyForExecution;
+    final isInProgress = tender.isInProgress;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1129,13 +1291,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
         border: Border.all(
-          color: AppColors.lightGray.withOpacity(0.5),
+          color: AppColors.lightGray.withValues(alpha: 0.5),
           width: 1,
         ),
       ),
@@ -1151,7 +1313,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                   children: [
                     Text(
                       tender.title,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: AppColors.black,
@@ -1163,11 +1325,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.category_outlined, size: 16, color: AppColors.gray),
+                        const Icon(Icons.category_outlined,
+                            size: 16, color: AppColors.gray),
                         const SizedBox(width: 6),
                         Text(
-                          tender.categoryName ?? "غير معروف",
-                          style: TextStyle(
+                          tender.categoryName ??
+                              AppStrings.unknown(context), // ✅
+                          style: const TextStyle(
                             fontSize: 14,
                             color: AppColors.gray,
                             fontWeight: FontWeight.w500,
@@ -1179,16 +1343,18 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: _getStatusColor(tender.status).withOpacity(0.1),
+                  color: _getStatusColor(tender.status).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: _getStatusColor(tender.status).withOpacity(0.3),
+                    color:
+                        _getStatusColor(tender.status).withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
-                  '${tender.budget.toStringAsFixed(0)} ₪',
+                  '${tender.budget.toStringAsFixed(0)} شيكل',
                   style: TextStyle(
                     fontSize: 13,
                     color: _getStatusColor(tender.status),
@@ -1203,20 +1369,22 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             children: [
               _buildTenderInfo(
                 Icons.calendar_today_outlined,
-                '${tender.daysLeft} يوم',
+                AppStrings.daysLeftFormat(context, tender.daysLeft), // ✅
                 AppColors.gray,
               ),
               const SizedBox(width: 20),
               _buildBidsCountInfo(tender.id, bidsCount, isActive),
               const SizedBox(width: 20),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _getStatusColor(tender.status).withOpacity(0.1),
+                  color: _getStatusColor(tender.status).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _getStatusText(tender.status),
+                  _getStatusText(
+                      tender.status), // ✅ هذه تستخدم النصوص العربية مباشرة
                   style: TextStyle(
                     fontSize: 12,
                     color: _getStatusColor(tender.status),
@@ -1228,21 +1396,118 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             ],
           ),
           const SizedBox(height: 20),
+          if (isPaymentConfirmed || isReadyForExecution)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border:
+                    Border.all(color: AppColors.success.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle_outlined,
+                      color: AppColors.success, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isPaymentConfirmed
+                              ? AppStrings.paymentConfirmed(context)
+                              : AppStrings.readyForExecution(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.success,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isPaymentConfirmed
+                              ? AppStrings.paymentConfirmedDesc(context)
+                              : AppStrings.readyForExecutionDesc(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.gray,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (isInProgress)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.info.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border:
+                    Border.all(color: AppColors.info.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.timer_outlined,
+                      color: AppColors.info, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppStrings.inProgress(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.info,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppStrings.inProgressDesc(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.gray,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (isPaymentPending || isPaymentRejected || isUnderReview)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: _buildPaymentProofButton(tender),
+            ),
+          if (isInProgress)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: _buildCloseTenderButton(tender),
+            ),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _navigateToTenderDetails(tender.id),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.primary, width: 1.5),
+                    side:
+                        const BorderSide(color: AppColors.primary, width: 1.5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
-                    'تفاصيل',
-                    style: TextStyle(
+                    AppStrings.details(context), // ✅
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
@@ -1253,24 +1518,27 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: isActive ? () => _navigateToTenderBids(tender.id) : null,
+                  onPressed:
+                      isActive ? () => _navigateToTenderBids(tender.id) : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isActive ? AppColors.primary : AppColors.lightGray,
-                    foregroundColor: isActive ? AppColors.white : AppColors.gray,
+                    backgroundColor:
+                        isActive ? AppColors.primary : AppColors.lightGray,
+                    foregroundColor:
+                        isActive ? AppColors.white : AppColors.gray,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     elevation: 2,
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.request_quote_outlined, size: 18),
-                      SizedBox(width: 8),
+                      const Icon(Icons.request_quote_outlined, size: 18),
+                      const SizedBox(width: 8),
                       Text(
-                        'العروض',
-                        style: TextStyle(
+                        AppStrings.bids(context), // ✅
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
@@ -1289,6 +1557,12 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
   Widget _buildWebTenderCard(TenderModel tender) {
     final bidsCount = _bidsCounts[tender.id] ?? 0;
     final isActive = tender.isActive;
+    final isPaymentPending = tender.isPaymentPending;
+    final isPaymentRejected = tender.isPaymentRejected;
+    final isUnderReview = tender.isUnderReview;
+    final isPaymentConfirmed = tender.isPaymentConfirmed;
+    final isReadyForExecution = tender.isReadyForExecution;
+    final isInProgress = tender.isInProgress;
     final statusColor = _getStatusColor(tender.status);
 
     return Container(
@@ -1299,14 +1573,14 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 15,
             spreadRadius: 1,
             offset: const Offset(0, 6),
           ),
         ],
         border: Border.all(
-          color: AppColors.lightGray.withOpacity(0.5),
+          color: AppColors.lightGray.withValues(alpha: 0.5),
           width: 1,
         ),
       ),
@@ -1322,7 +1596,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                   children: [
                     Text(
                       tender.title,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: AppColors.black,
@@ -1330,10 +1604,10 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                       maxLines: 2,
                     ),
                     const SizedBox(height: 12),
-                    if (tender.description != null && tender.description!.isNotEmpty)
+                    if (tender.description.isNotEmpty)
                       Text(
-                        tender.description!,
-                        style: TextStyle(
+                        tender.description,
+                        style: const TextStyle(
                           fontSize: 15,
                           color: AppColors.gray,
                           height: 1.5,
@@ -1347,7 +1621,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               const SizedBox(width: 24),
               Container(
                 width: 140,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [AppColors.primary, AppColors.primaryLight],
@@ -1359,15 +1634,15 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 child: Column(
                   children: [
                     Text(
-                      'الميزانية',
+                      AppStrings.budget(context), // ✅
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.white.withOpacity(0.9),
+                        color: AppColors.white.withValues(alpha: 0.9),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${tender.budget.toStringAsFixed(0)} ₪',
+                      '${tender.budget.toStringAsFixed(0)} شيكل',
                       style: const TextStyle(
                         fontSize: 18,
                         color: AppColors.white,
@@ -1380,18 +1655,17 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             ],
           ),
           const SizedBox(height: 24),
-
-          // معلومات إضافية للويب
           Wrap(
             spacing: 16,
             runSpacing: 12,
             children: [
-              if (tender.location != null && tender.location!.isNotEmpty)
+              if (tender.location.isNotEmpty)
                 _buildWebInfoChip(
                   icon: Icons.location_on_outlined,
-                  text: tender.location!,
+                  text: tender.location,
                 ),
-              if (tender.categoryName != null && tender.categoryName!.isNotEmpty)
+              if (tender.categoryName != null &&
+                  tender.categoryName!.isNotEmpty)
                 _buildWebInfoChip(
                   icon: Icons.category_outlined,
                   text: tender.categoryName!,
@@ -1399,18 +1673,20 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               _buildWebBidsCountChip(tender.id, bidsCount, isActive),
               _buildTenderInfo(
                 Icons.calendar_today_outlined,
-                '${tender.daysLeft} يوم متبقية',
+                AppStrings.daysLeftFormat(context, tender.daysLeft), // ✅
                 AppColors.gray,
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.1),
+                  color: statusColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: statusColor.withOpacity(0.2)),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.2)),
                 ),
                 child: Text(
-                  _getStatusText(tender.status),
+                  _getStatusText(
+                      tender.status), // ✅ هذه تستخدم النصوص العربية مباشرة
                   style: TextStyle(
                     fontSize: 14,
                     color: statusColor,
@@ -1420,8 +1696,103 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               ),
             ],
           ),
+          if (isPaymentConfirmed || isReadyForExecution) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border:
+                    Border.all(color: AppColors.success.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle_outlined,
+                      color: AppColors.success, size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isPaymentConfirmed
+                              ? AppStrings.paymentConfirmedAdmin(context)
+                              : AppStrings.readyForExecution(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.success,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isPaymentConfirmed
+                              ? AppStrings.paymentConfirmedAdminDesc(context)
+                              : AppStrings.readyForExecutionDesc(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.gray,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (isInProgress) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.info.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border:
+                    Border.all(color: AppColors.info.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.timer_outlined,
+                      color: AppColors.info, size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppStrings.inProgressTitle(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.info,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppStrings.inProgressDesc(context), // ✅
+                          style: const TextStyle(
+                            color: AppColors.gray,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (isPaymentPending || isPaymentRejected || isUnderReview) ...[
+            const SizedBox(height: 16),
+            _buildPaymentProofButton(tender),
+          ],
+          if (isInProgress) ...[
+            const SizedBox(height: 16),
+            _buildCloseTenderButton(tender),
+          ],
           const SizedBox(height: 24),
-
           Row(
             children: [
               Expanded(
@@ -1429,12 +1800,14 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 child: OutlinedButton.icon(
                   onPressed: () => _navigateToTenderDetails(tender.id),
                   icon: const Icon(Icons.visibility_outlined),
-                  label: const Text(
-                    'تفاصيل المناقصة',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  label: Text(
+                    AppStrings.tenderDetails(context), // ✅
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.primary, width: 1.5),
+                    side:
+                        const BorderSide(color: AppColors.primary, width: 1.5),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -1446,15 +1819,21 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               Expanded(
                 flex: 3,
                 child: ElevatedButton.icon(
-                  onPressed: isActive ? () => _navigateToTenderBids(tender.id) : null,
+                  onPressed:
+                      isActive ? () => _navigateToTenderBids(tender.id) : null,
                   icon: const Icon(Icons.request_quote_outlined),
                   label: Text(
-                    isActive ? 'عرض العروض ($bidsCount)' : 'غير نشطة',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    isActive
+                        ? '${AppStrings.viewBids(context)} ($bidsCount)'
+                        : AppStrings.inactive(context), // ✅
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isActive ? AppColors.primary : AppColors.lightGray,
-                    foregroundColor: isActive ? AppColors.white : AppColors.gray,
+                    backgroundColor:
+                        isActive ? AppColors.primary : AppColors.lightGray,
+                    foregroundColor:
+                        isActive ? AppColors.white : AppColors.gray,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -1466,6 +1845,84 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentProofButton(TenderModel tender) {
+    final isPaymentRejected = tender.isPaymentRejected;
+    final isUnderReview = tender.isUnderReview;
+
+    Color buttonColor;
+    String buttonText;
+
+    if (isPaymentRejected) {
+      buttonColor = AppColors.error;
+      buttonText = AppStrings.uploadReceiptAgain(context); // ✅
+    } else if (isUnderReview) {
+      buttonColor = AppColors.info;
+      buttonText = AppStrings.reviewingReceipt(context); // ✅
+    } else {
+      buttonColor = AppColors.warning;
+      buttonText = AppStrings.uploadReceipt(context); // ✅
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: isUnderReview
+            ? null
+            : () => _navigateToPaymentProofUpload(tender.id),
+        icon: const Icon(
+          Icons.receipt_outlined,
+          color: AppColors.white,
+        ),
+        label: Text(
+          buttonText,
+          style: const TextStyle(
+            color: AppColors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: buttonColor,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 3,
+          disabledBackgroundColor: buttonColor.withValues(alpha: 0.6),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCloseTenderButton(TenderModel tender) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: () => _navigateToCloseTender(tender.id),
+        icon: const Icon(
+          Icons.task_alt_outlined,
+          color: AppColors.white,
+        ),
+        label: Text(
+          AppStrings.closeTender(context), // ✅
+          style: const TextStyle(
+            color: AppColors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.success,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 3,
+        ),
       ),
     );
   }
@@ -1492,9 +1949,9 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.05),
+        color: AppColors.primary.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary.withOpacity(0.1)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1503,7 +1960,7 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           const SizedBox(width: 6),
           Text(
             text,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
               color: AppColors.black,
               fontWeight: FontWeight.w500,
@@ -1524,14 +1981,14 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       color = AppColors.gray;
       showLoading = true;
     } else {
-      displayText = '$bidsCount عرض';
+      displayText = AppStrings.bidsCountFormat(context, bidsCount); // ✅
       color = isActive && bidsCount > 0 ? AppColors.primary : AppColors.gray;
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1574,20 +2031,20 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
     bool showLoading = false;
 
     if (_isLoadingBidsCount && !_bidsCounts.containsKey(tenderId)) {
-      displayText = 'جاري التحميل...';
+      displayText = AppStrings.loading(context); // ✅
       color = AppColors.gray;
       showLoading = true;
     } else {
-      displayText = '$bidsCount عروض';
+      displayText = AppStrings.bidsCountFormat(context, bidsCount); // ✅
       color = isActive && bidsCount > 0 ? AppColors.secondary : AppColors.gray;
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1627,8 +2084,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'أحدث العروض',
-              style: TextStyle(
+              AppStrings.recentBids(context), // ✅
+              style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: AppColors.black,
@@ -1638,7 +2095,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             TextButton(
               onPressed: _navigateToBids,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -1647,37 +2105,37 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'عرض الكل',
-                    style: TextStyle(
+                    AppStrings.viewAll(context), // ✅
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.arrow_back_ios_new, size: 14, color: AppColors.primary),
+                  const Icon(Icons.arrow_back_ios_new,
+                      size: 14, color: AppColors.primary),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-
         LayoutBuilder(
           builder: (context, constraints) {
             final screenSize = _getScreenSize(context);
 
             if (screenSize == ScreenSize.large) {
-              // للويب - Wrap أفقي
               return Wrap(
                 spacing: 16,
                 runSpacing: 16,
-                children: _recentBids.map((bid) => _buildWebBidCard(bid)).toList(),
+                children:
+                    _recentBids.map((bid) => _buildWebBidCard(bid)).toList(),
               );
             } else {
-              // للموبايل والتابلت - قائمة
               return Column(
-                children: _recentBids.map((bid) => _buildMobileBidCard(bid)).toList(),
+                children:
+                    _recentBids.map((bid) => _buildMobileBidCard(bid)).toList(),
               );
             }
           },
@@ -1697,13 +2155,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
           border: Border.all(
-            color: AppColors.lightGray.withOpacity(0.5),
+            color: AppColors.lightGray.withValues(alpha: 0.5),
             width: 1,
           ),
         ),
@@ -1713,10 +2171,10 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: _getBidStatusColor(bid.status).withOpacity(0.08),
+                color: _getBidStatusColor(bid.status).withValues(alpha: 0.08),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: _getBidStatusColor(bid.status).withOpacity(0.2),
+                  color: _getBidStatusColor(bid.status).withValues(alpha: 0.2),
                   width: 1.5,
                 ),
               ),
@@ -1732,8 +2190,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    bid.tender?.title ?? 'مناقصة غير معروفة',
-                    style: TextStyle(
+                    bid.tender?.title ?? AppStrings.unknownTender(context), // ✅
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppColors.black,
@@ -1744,22 +2202,25 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.person_outline, size: 15, color: AppColors.gray),
+                      const Icon(Icons.person_outline,
+                          size: 15, color: AppColors.gray),
                       const SizedBox(width: 4),
                       Text(
-                        bid.user?.name ?? 'مورد غير معروف',
-                        style: TextStyle(
+                        bid.user?.name ??
+                            AppStrings.unknownProvider(context), // ✅
+                        style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.gray,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Icon(Icons.attach_money_outlined, size: 15, color: AppColors.gray),
+                      const Icon(Icons.attach_money_outlined,
+                          size: 15, color: AppColors.gray),
                       const SizedBox(width: 4),
                       Text(
-                        '${bid.financialAmount.toStringAsFixed(0)} ₪',
-                        style: TextStyle(
+                        '${bid.financialAmount.toStringAsFixed(0)} شيكل',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.gray,
                           fontWeight: FontWeight.w500,
@@ -1773,14 +2234,15 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
-                color: _getBidStatusColor(bid.status).withOpacity(0.08),
+                color: _getBidStatusColor(bid.status).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: _getBidStatusColor(bid.status).withOpacity(0.2),
+                  color: _getBidStatusColor(bid.status).withValues(alpha: 0.2),
                 ),
               ),
               child: Text(
-                _getBidStatusText(bid.status),
+                _getBidStatusText(
+                    bid.status), // ✅ هذه تستخدم النصوص العربية مباشرة
                 style: TextStyle(
                   fontSize: 12,
                   color: _getBidStatusColor(bid.status),
@@ -1805,13 +2267,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
         border: Border.all(
-          color: AppColors.lightGray.withOpacity(0.5),
+          color: AppColors.lightGray.withValues(alpha: 0.5),
           width: 1,
         ),
       ),
@@ -1824,10 +2286,10 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.1),
+                  color: statusColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: statusColor.withOpacity(0.2),
+                    color: statusColor.withValues(alpha: 0.2),
                     width: 2,
                   ),
                 ),
@@ -1843,8 +2305,9 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bid.tender?.title ?? 'مناقصة غير معروفة',
-                      style: TextStyle(
+                      bid.tender?.title ??
+                          AppStrings.unknownTender(context), // ✅
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.black,
@@ -1859,11 +2322,13 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.person_outline, size: 16, color: AppColors.gray),
+                            const Icon(Icons.person_outline,
+                                size: 16, color: AppColors.gray),
                             const SizedBox(width: 4),
                             Text(
-                              bid.user?.name ?? 'مورد غير معروف',
-                              style: TextStyle(
+                              bid.user?.name ??
+                                  AppStrings.unknownProvider(context), // ✅
+                              style: const TextStyle(
                                 fontSize: 15,
                                 color: AppColors.gray,
                                 fontWeight: FontWeight.w500,
@@ -1874,11 +2339,12 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.attach_money_outlined, size: 16, color: AppColors.gray),
+                            const Icon(Icons.attach_money_outlined,
+                                size: 16, color: AppColors.gray),
                             const SizedBox(width: 4),
                             Text(
-                              '${bid.financialAmount.toStringAsFixed(0)} ₪',
-                              style: TextStyle(
+                              '${bid.financialAmount.toStringAsFixed(0)} شيكل',
+                              style: const TextStyle(
                                 fontSize: 15,
                                 color: AppColors.gray,
                                 fontWeight: FontWeight.w500,
@@ -1898,10 +2364,10 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.08),
+              color: statusColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: statusColor.withOpacity(0.2),
+                color: statusColor.withValues(alpha: 0.2),
                 width: 1.5,
               ),
             ),
@@ -1909,7 +2375,8 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  _getBidStatusText(bid.status),
+                  _getBidStatusText(
+                      bid.status), // ✅ هذه تستخدم النصوص العربية مباشرة
                   style: TextStyle(
                     fontSize: 15,
                     color: statusColor,
@@ -1936,9 +2403,9 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
-              'عرض التفاصيل',
-              style: TextStyle(
+            child: Text(
+              AppStrings.viewDetails(context), // ✅
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -1951,14 +2418,26 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'open':
-      case 'active':
-        return AppColors.success;
-      case 'pending':
+      case TenderModel.paymentPending:
+      case TenderModel.paymentRejected:
         return AppColors.warning;
-      case 'closed':
-      case 'completed':
+      case TenderModel.underReview:
+        return AppColors.info;
+      case TenderModel.paymentConfirmed:
+      case TenderModel.readyForExecution:
+        return Colors.orange;
+      case TenderModel.open:
+        return AppColors.success;
+      case TenderModel.draft:
         return AppColors.gray;
+      case TenderModel.inProgress:
+        return AppColors.info;
+      case TenderModel.completed:
+      case TenderModel.awarded:
+        return AppColors.success;
+      case TenderModel.closed:
+      case TenderModel.cancelled:
+        return AppColors.error;
       default:
         return AppColors.gray;
     }
@@ -1966,16 +2445,30 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
 
   String _getStatusText(String status) {
     switch (status) {
-      case 'open':
-        return 'مفتوحة';
-      case 'active':
-        return 'نشطة';
-      case 'pending':
-        return 'قيد المراجعة';
-      case 'closed':
-        return 'مغلقة';
-      case 'completed':
-        return 'مكتملة';
+      case TenderModel.paymentPending:
+        return AppStrings.tenderStatusPaymentPending(context);
+      case TenderModel.paymentRejected:
+        return AppStrings.tenderStatusPaymentRejected(context);
+      case TenderModel.underReview:
+        return AppStrings.tenderStatusUnderReview(context);
+      case TenderModel.paymentConfirmed:
+        return AppStrings.tenderStatusPaymentConfirmed(context);
+      case TenderModel.readyForExecution:
+        return AppStrings.tenderStatusReadyForExecution(context);
+      case TenderModel.open:
+        return AppStrings.tenderStatusOpen(context);
+      case TenderModel.draft:
+        return AppStrings.tenderStatusDraft(context);
+      case TenderModel.inProgress:
+        return AppStrings.tenderStatusInProgress(context);
+      case TenderModel.completed:
+        return AppStrings.tenderStatusCompleted(context);
+      case TenderModel.awarded:
+        return AppStrings.tenderStatusAwarded(context);
+      case TenderModel.closed:
+        return AppStrings.tenderStatusClosed(context);
+      case TenderModel.cancelled:
+        return AppStrings.tenderStatusCancelled(context);
       default:
         return status;
     }
@@ -2006,16 +2499,16 @@ class _CompanyDashboardState extends State<CompanyDashboard> {
       case 'pending':
       case 'submitted':
       case 'تحت المراجعة':
-        return 'قيد المراجعة';
+        return AppStrings.bidStatusPending(context);
       case 'accepted':
       case 'approved':
       case 'winner':
       case 'مقبول':
-        return 'مقبول';
+        return AppStrings.bidStatusAccepted(context);
       case 'rejected':
       case 'declined':
       case 'مرفوض':
-        return 'مرفوض';
+        return AppStrings.bidStatusRejected(context);
       default:
         return status;
     }

@@ -3,16 +3,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/tender_service.dart';
 import 'package:tenders_platform/core/services/notification_service.dart';
+import 'package:tenders_platform/core/services/chat_service.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/features/dashboard/data/dashboard_repository.dart';
 import 'package:tenders_platform/shared/models/tender_model.dart';
 import 'package:tenders_platform/shared/models/bid_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 
-// أنواع الشاشات للتجاوب
+// أنواع الشاشات للتفاعل
 enum ScreenSize { small, medium, large }
 
 class ProviderDashboard extends StatefulWidget {
@@ -37,7 +41,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
   List<TenderModel> _availableTendersList = [];
   List<BidModel> _myBids = [];
 
-  Map<int, int> _bidsCounts = {};
+  final Map<int, int> _bidsCounts = {};
   bool _isLoadingBidsCount = false;
 
   bool _isLoading = true;
@@ -47,7 +51,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
 
   int _unreadNotifications = 0;
   Timer? _notificationTimer;
-  int _notificationPollingInterval = 60;
+  Timer? _statsRefreshTimer;
+  final int _notificationPollingInterval = 60;
 
   @override
   void initState() {
@@ -55,11 +60,14 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     _tenderService = TenderService();
     _initializeDashboard();
     _startNotificationPolling();
+    _startStatsAutoRefresh();
+    _loadChatUnreadCount();
   }
 
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    _statsRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -75,7 +83,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     _loadNotificationCount();
     _notificationTimer = Timer.periodic(
       Duration(seconds: _notificationPollingInterval),
-          (timer) {
+      (timer) {
         _loadNotificationCount();
       },
     );
@@ -92,7 +100,19 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         });
       }
     } catch (e) {
-      print('❌ خطأ في جلب عدد الإشعارات: $e');
+      // Best-effort: failure is intentionally ignored here.
+    }
+  }
+
+  // ✅ دالة جلب عدد المحادثات غير المقروءة
+  Future<void> _loadChatUnreadCount() async {
+    try {
+      if (mounted) {
+        Provider.of<ChatService>(context, listen: false);
+        setState(() {});
+      }
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -104,13 +124,11 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
 
   Future<void> _loadUserData() async {
     final userDataString = _storage.getUserData();
-    if (userDataString != null) {
-      try {
-        _userData = jsonDecode(userDataString as String);
-        _providerName = _userData?['name'] ?? 'مورد محترم';
-      } catch (e) {
-        print('Error parsing user data: $e');
-      }
+    try {
+      _userData = jsonDecode(userDataString as String);
+      _providerName = _userData?['name'] ?? AppStrings.provider(context);
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -133,7 +151,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           _wonBids = stats['wonBids'] ?? 0;
           _availableTenders = stats['availableTenders'] ?? 0;
           _totalEarnings = (stats['totalEarnings'] ?? 0).toDouble();
-          _availableTendersList = (stats['availableTendersList'] as List<TenderModel>?) ?? [];
+          _availableTendersList =
+              (stats['availableTendersList'] as List<TenderModel>?) ?? [];
           _myBids = (stats['myBids'] as List<BidModel>?) ?? [];
           _isLoading = false;
         });
@@ -146,7 +165,6 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         });
       }
     } catch (e) {
-      print('❌ خطأ في تحميل بيانات الداشبورد: $e');
       if (!mounted) return;
       setState(() {
         _hasError = true;
@@ -174,8 +192,6 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           await Future.delayed(const Duration(milliseconds: 50));
         }
       }
-    } catch (e) {
-      print('❌ خطأ في جلب عدد العروض: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -189,9 +205,11 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
   void _navigateToTenders() => context.push('/provider/tenders');
   void _navigateToMyBids() => context.push('/provider/bids');
   void _navigateToProfile() => context.push('/provider/profile');
-  void _navigateToSubmitBid(int tenderId) => context.push('/provider/tenders/$tenderId/submit-bid');
-  void _navigateToTenderDetails(int tenderId) => context.push('/provider/tenders/$tenderId');
-  void _navigateToBidDetails(int bidId) => context.push('/provider/bids/$bidId');
+  void _navigateToChats() => context.push('/provider/chats');
+  void _navigateToTenderDetails(int tenderId) =>
+      context.push('/provider/tenders/$tenderId');
+  void _navigateToBidDetails(int bidId) =>
+      context.push('/provider/bids/$bidId');
   void _navigateToNotifications() async {
     await context.push('/notifications');
     _loadNotificationCount();
@@ -202,15 +220,15 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       await _storage.clearUserData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تسجيل الخروج بنجاح'),
+          SnackBar(
+            content: Text(AppStrings.logout(context)), // ✅
             backgroundColor: AppColors.success,
           ),
         );
         context.go('/login');
       }
     } catch (e) {
-      print('Logout error: $e');
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -219,6 +237,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       _bidsCounts.clear();
     });
     await _loadNotificationCount();
+    await _loadChatUnreadCount();
     await _loadDashboardData();
   }
 
@@ -227,17 +246,78 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'لوحة التحكم',
+        title: AppStrings.dashboard(context), // ✅
         actions: [
+          _buildChatsButton(),
           _buildNotificationsButton(),
           IconButton(
-            icon: Icon(Icons.logout_outlined, size: 24, color: AppColors.black),
+            icon: const Icon(Icons.logout_outlined,
+                size: 24, color: AppColors.black),
             onPressed: _logout,
-            tooltip: 'تسجيل الخروج',
+            tooltip: AppStrings.logout(context), // ✅
           ),
         ],
       ),
-      body: _buildBody(),
+      body: DashboardPageBackground(
+        child: _buildBody(),
+      ),
+    );
+  }
+
+  // ✅ زر المحادثات مع البادج
+  Widget _buildChatsButton() {
+    return Consumer<ChatService>(
+      builder: (context, chatService, _) {
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            IconButton(
+              icon: Icon(
+                chatService.unreadCount > 0
+                    ? Icons.chat_bubble
+                    : Icons.chat_bubble_outline,
+                size: 24,
+                color: AppColors.black,
+              ),
+              onPressed: _navigateToChats,
+              tooltip: AppStrings.chat(context), // ✅
+            ),
+            if (chatService.unreadCount > 0)
+              Positioned(
+                right: 5,
+                top: 5,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: AppColors.error,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      chatService.unreadCount > 9
+                          ? '9+'
+                          : chatService.unreadCount.toString(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -247,12 +327,14 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       children: [
         IconButton(
           icon: Icon(
-            _unreadNotifications > 0 ? Icons.notifications : Icons.notifications_outlined,
+            _unreadNotifications > 0
+                ? Icons.notifications
+                : Icons.notifications_outlined,
             size: 24,
             color: AppColors.black,
           ),
           onPressed: _navigateToNotifications,
-          tooltip: 'الإشعارات',
+          tooltip: AppStrings.notifications(context), // ✅
         ),
         if (_unreadNotifications > 0)
           Positioned(
@@ -267,7 +349,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 border: Border.all(color: Colors.white, width: 2),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -297,39 +379,91 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       onRefresh: _refreshData,
       color: AppColors.primary,
       backgroundColor: AppColors.background,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: _buildDashboardContent(),
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: _buildDashboardContent(),
+          ),
+        ),
       ),
     );
+  }
+
+  void _startStatsAutoRefresh() {
+    _statsRefreshTimer?.cancel();
+    _statsRefreshTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (timer) {
+        if (!mounted || _isLoading || _hasError) return;
+        _refreshDashboardStatsSilently();
+      },
+    );
+  }
+
+  Future<void> _refreshDashboardStatsSilently() async {
+    try {
+      final stats = await _dashboardRepository.getProviderStats();
+      if (!mounted || stats['success'] != true) return;
+
+      final latestTenders =
+          (stats['availableTendersList'] as List<TenderModel>?) ??
+              _availableTendersList;
+      final hasNewTender = latestTenders.any(
+          (tender) => !_availableTendersList.any((old) => old.id == tender.id));
+
+      setState(() {
+        _activeBids = stats['activeBids'] ?? _activeBids;
+        _wonBids = stats['wonBids'] ?? _wonBids;
+        _availableTenders = stats['availableTenders'] ?? _availableTenders;
+        _totalEarnings = (stats['totalEarnings'] ?? _totalEarnings).toDouble();
+        _availableTendersList = latestTenders;
+        _myBids = (stats['myBids'] as List<BidModel>?) ?? _myBids;
+      });
+
+      if (hasNewTender) {
+        _loadBidsCounts();
+      }
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
+    }
   }
 
   Widget _buildDashboardContent() {
     final screenSize = _getScreenSize(context);
 
-    return Container(
-      constraints: BoxConstraints(
-        maxWidth: screenSize == ScreenSize.large ? 1400 : double.infinity,
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: screenSize == ScreenSize.large ? 48 :
-        screenSize == ScreenSize.medium ? 32 : 16,
-        vertical: 24,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildWelcomeSection(),
-          const SizedBox(height: 32),
-          _buildQuickStatsSection(),
-          const SizedBox(height: 32),
-          _buildQuickActionsSection(),
-          const SizedBox(height: 32),
-          if (_availableTendersList.isNotEmpty) _buildAvailableTendersSection(),
-          const SizedBox(height: 32),
-          if (_myBids.isNotEmpty) _buildMyBidsSection(),
-          const SizedBox(height: 32),
-        ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: screenSize == ScreenSize.large ? 1200 : double.infinity,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: screenSize == ScreenSize.large
+                ? 32
+                : screenSize == ScreenSize.medium
+                    ? 24
+                    : 16,
+            vertical: 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildWelcomeSection(),
+              const SizedBox(height: 32),
+              _buildQuickStatsSection(),
+              const SizedBox(height: 32),
+              _buildQuickActionsSection(),
+              const SizedBox(height: 32),
+              if (_availableTendersList.isNotEmpty)
+                _buildAvailableTendersSection(),
+              const SizedBox(height: 32),
+              if (_myBids.isNotEmpty) _buildMyBidsSection(),
+              const SizedBox(height: 32),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -357,24 +491,27 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
             childAspectRatio: 1.2,
-            children: List.generate(4, (_) => Container(
-              decoration: BoxDecoration(
-                color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(12),
-              ),
-            )),
+            children: List.generate(
+                4,
+                (_) => Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.lightGray,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    )),
           ),
           const SizedBox(height: 24),
           Container(height: 24, width: 120, color: AppColors.lightGray),
           const SizedBox(height: 16),
-          for (int i = 0; i < 2; i++) Container(
-            height: 60,
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: AppColors.lightGray,
-              borderRadius: BorderRadius.circular(12),
+          for (int i = 0; i < 2; i++)
+            Container(
+              height: 60,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.lightGray,
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -387,11 +524,11 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 80, color: AppColors.error),
+            const Icon(Icons.error_outline, size: 80, color: AppColors.error),
             const SizedBox(height: 20),
             Text(
-              'عذراً، حدث خطأ',
-              style: TextStyle(
+              AppStrings.errorOccurred(context), // ✅
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: AppColors.black,
@@ -401,9 +538,9 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Text(
-                'تعذر تحميل البيانات. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.',
+                AppStrings.loadDataFailed(context), // ✅
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppColors.gray,
                   fontSize: 15,
                   height: 1.5,
@@ -414,12 +551,15 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             ElevatedButton.icon(
               onPressed: _refreshData,
               icon: const Icon(Icons.refresh, size: 20),
-              label: const Text('إعادة المحاولة', style: TextStyle(fontSize: 16)),
+              label: Text(AppStrings.retry(context),
+                  style: const TextStyle(fontSize: 16)), // ✅
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 30, vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
                 elevation: 2,
               ),
             ),
@@ -437,8 +577,11 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         final isMedium = screenSize == ScreenSize.medium;
 
         return Container(
-          padding: isLarge ? const EdgeInsets.all(32) :
-          isMedium ? const EdgeInsets.all(24) : const EdgeInsets.all(20),
+          padding: isLarge
+              ? const EdgeInsets.all(32)
+              : isMedium
+                  ? const EdgeInsets.all(24)
+                  : const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [AppColors.primary, AppColors.primaryLight],
@@ -448,7 +591,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             borderRadius: BorderRadius.circular(isLarge ? 30 : 20),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withOpacity(0.25),
+                color: AppColors.primary.withValues(alpha: 0.25),
                 blurRadius: 15,
                 spreadRadius: 2,
                 offset: const Offset(0, 4),
@@ -462,20 +605,30 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'مرحباً بك، $_providerName 👋',
+                      AppStrings.welcomeBackProvider(
+                          context, _providerName), // ✅
                       style: TextStyle(
                         color: AppColors.white,
-                        fontSize: isLarge ? 28 : isMedium ? 22 : 20,
+                        fontSize: isLarge
+                            ? 28
+                            : isMedium
+                                ? 22
+                                : 20,
                         fontWeight: FontWeight.w700,
                         height: 1.3,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'هناك $_availableTenders مناقصة متاحة في تخصصك',
+                      AppStrings.providerDashboardSummary(
+                          context, _availableTenders), // ✅
                       style: TextStyle(
-                        color: AppColors.white.withOpacity(0.95),
-                        fontSize: isLarge ? 18 : isMedium ? 16 : 15,
+                        color: AppColors.white.withValues(alpha: 0.95),
+                        fontSize: isLarge
+                            ? 18
+                            : isMedium
+                                ? 16
+                                : 15,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -485,26 +638,31 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
-                          _buildWelcomeStat('مناقصات ربحتها', '$_wonBids'),
-                          _buildWelcomeStat('عروض نشطة', '$_activeBids'),
-                          _buildWelcomeStat('إجمالي الأرباح', '${_totalEarnings.toStringAsFixed(0)} ₪'),
+                          _buildWelcomeStat(
+                              AppStrings.wonBids(context), '$_wonBids'),
+                          _buildWelcomeStat(
+                              AppStrings.activeBids(context), '$_activeBids'),
+                          _buildWelcomeStat(AppStrings.totalEarnings(context),
+                              '${_totalEarnings.toStringAsFixed(0)} شيكل'),
                         ],
                       ),
                     ] else if (_wonBids > 0) ...[
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.white.withOpacity(0.15),
+                          color: AppColors.white.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.emoji_events, color: Colors.yellow[300], size: 16),
+                            Icon(Icons.emoji_events,
+                                color: Colors.yellow[300], size: 16),
                             const SizedBox(width: 6),
                             Text(
-                              'لقد ربحت $_wonBids مناقصة',
+                              AppStrings.wonBidsCount(context, _wonBids), // ✅
                               style: TextStyle(
                                 color: Colors.yellow[300],
                                 fontSize: 13,
@@ -520,20 +678,32 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               ),
               if (isLarge) const SizedBox(width: 40),
               Container(
-                width: isLarge ? 100 : isMedium ? 80 : 70,
-                height: isLarge ? 100 : isMedium ? 80 : 70,
+                width: isLarge
+                    ? 100
+                    : isMedium
+                        ? 80
+                        : 70,
+                height: isLarge
+                    ? 100
+                    : isMedium
+                        ? 80
+                        : 70,
                 decoration: BoxDecoration(
-                  color: AppColors.white.withOpacity(0.15),
+                  color: AppColors.white.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(isLarge ? 50 : 35),
                   border: Border.all(
-                    color: AppColors.white.withOpacity(0.3),
+                    color: AppColors.white.withValues(alpha: 0.3),
                     width: 2,
                   ),
                 ),
                 child: Icon(
                   Icons.business_center_outlined,
                   color: AppColors.white,
-                  size: isLarge ? 42 : isMedium ? 36 : 32,
+                  size: isLarge
+                      ? 42
+                      : isMedium
+                          ? 36
+                          : 32,
                 ),
               ),
             ],
@@ -547,9 +717,9 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.white.withOpacity(0.1),
+        color: AppColors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.white.withOpacity(0.2)),
+        border: Border.all(color: AppColors.white.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,7 +727,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           Text(
             title,
             style: TextStyle(
-              color: AppColors.white.withOpacity(0.8),
+              color: AppColors.white.withValues(alpha: 0.8),
               fontSize: 12,
             ),
           ),
@@ -580,8 +750,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'الإحصائيات السريعة',
-          style: TextStyle(
+          AppStrings.quickStats(context), // ✅
+          style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
             color: AppColors.black,
@@ -589,7 +759,6 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-
         LayoutBuilder(
           builder: (context, constraints) {
             final screenSize = _getScreenSize(context);
@@ -624,26 +793,26 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
   Widget _buildResponsiveStatCard(int index) {
     final List<Map<String, dynamic>> stats = [
       {
-        'title': 'عروض نشطة',
+        'title': AppStrings.activeBids(context),
         'value': _activeBids.toString(),
         'icon': Icons.assignment_turned_in_outlined,
         'color': AppColors.primary,
       },
       {
-        'title': 'مناقصات ربحتها',
+        'title': AppStrings.wonBids(context),
         'value': _wonBids.toString(),
         'icon': Icons.emoji_events_outlined,
         'color': AppColors.success,
       },
       {
-        'title': 'مناقصات متاحة',
+        'title': AppStrings.availableTenders(context),
         'value': _availableTenders.toString(),
         'icon': Icons.list_alt_outlined,
         'color': AppColors.secondary,
       },
       {
-        'title': 'إجمالي الأرباح',
-        'value': '${_totalEarnings.toStringAsFixed(0)} ₪',
+        'title': AppStrings.totalEarnings(context),
+        'value': '${_totalEarnings.toStringAsFixed(0)} شيكل',
         'icon': Icons.attach_money_outlined,
         'color': AppColors.info,
       },
@@ -658,9 +827,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       color: data['color'] as Color,
       iconColor: data['color'] as Color,
       onTap: () {
-        if (index == 0 || index == 1) _navigateToMyBids();
-        else if (index == 2) _navigateToTenders();
-        else context.push('/provider/financial');
+        if (index == 0 || index == 1) {
+          _navigateToMyBids();
+        } else if (index == 2) {
+          _navigateToTenders();
+        } else {
+          context.push('/provider/financial');
+        }
       },
     );
   }
@@ -683,18 +856,18 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
           ],
           border: Border.all(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -702,8 +875,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           padding: screenSize == ScreenSize.large
               ? const EdgeInsets.all(24)
               : screenSize == ScreenSize.medium
-              ? const EdgeInsets.all(20)
-              : const EdgeInsets.all(18),
+                  ? const EdgeInsets.all(20)
+                  : const EdgeInsets.all(18),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -712,10 +885,10 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 width: screenSize == ScreenSize.large ? 56 : 46,
                 height: screenSize == ScreenSize.large ? 56 : 46,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.08),
+                  color: color.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: color.withOpacity(0.15),
+                    color: color.withValues(alpha: 0.15),
                     width: 1.5,
                   ),
                 ),
@@ -758,8 +931,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'إجراءات سريعة',
-          style: TextStyle(
+          AppStrings.quickActions(context), // ✅
+          style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
             color: AppColors.black,
@@ -767,7 +940,6 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-
         _buildResponsiveActionButtons(),
       ],
     );
@@ -777,24 +949,27 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     final screenSize = _getScreenSize(context);
 
     if (screenSize == ScreenSize.large) {
-      // للشاشات الكبيرة - 4 أزرار في صف واحد
+      // للشاشات الكبيرة - 5 أزرار في صف واحد
       return Row(
         children: _buildActionButtonsList()
             .map((button) => Expanded(child: button))
             .toList(),
       );
     } else if (screenSize == ScreenSize.medium) {
-      // للشاشات المتوسطة - 2 صفوف من 2 زر
+      // للشاشات المتوسطة - صفين
+      final buttons = _buildActionButtonsList();
       return Column(
         children: [
           Row(
-            children: _buildActionButtonsList().sublist(0, 2)
+            children: buttons
+                .sublist(0, 3)
                 .map((button) => Expanded(child: button))
                 .toList(),
           ),
           const SizedBox(height: 12),
           Row(
-            children: _buildActionButtonsList().sublist(2)
+            children: buttons
+                .sublist(3)
                 .map((button) => Expanded(child: button))
                 .toList(),
           ),
@@ -805,9 +980,9 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
       return Column(
         children: _buildActionButtonsList()
             .map((button) => Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: button,
-        ))
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: button,
+                ))
             .toList(),
       );
     }
@@ -816,26 +991,45 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
   List<Widget> _buildActionButtonsList() {
     return [
       _buildActionButton(
-        text: 'تصفح المناقصات',
+        text: AppStrings.browseTenders(context), // ✅
         icon: Icons.search_outlined,
         color: AppColors.primary,
         onTap: _navigateToTenders,
       ),
       _buildActionButton(
-        text: 'عروضي',
+        text: AppStrings.myBids(context), // ✅
         icon: Icons.request_quote_outlined,
         color: AppColors.secondary,
         onTap: _navigateToMyBids,
       ),
+      // ✅ زر المحادثات مع البادج
+      Consumer<ChatService>(
+        builder: (context, chatService, _) {
+          return _buildActionButton(
+            text: AppStrings.chat(context), // ✅
+            icon: chatService.unreadCount > 0
+                ? Icons.chat_bubble
+                : Icons.chat_bubble_outline,
+            color: chatService.unreadCount > 0
+                ? AppColors.primary
+                : AppColors.info,
+            onTap: _navigateToChats,
+            badgeCount:
+                chatService.unreadCount > 0 ? chatService.unreadCount : null,
+          );
+        },
+      ),
       _buildActionButton(
-        text: 'الملف الشخصي',
+        text: AppStrings.profile(context), // ✅
         icon: Icons.person_outline,
         color: AppColors.info,
         onTap: _navigateToProfile,
       ),
       _buildActionButton(
-        text: 'الإشعارات',
-        icon: _unreadNotifications > 0 ? Icons.notifications : Icons.notifications_outlined,
+        text: AppStrings.notifications(context), // ✅
+        icon: _unreadNotifications > 0
+            ? Icons.notifications
+            : Icons.notifications_outlined,
         color: _unreadNotifications > 0 ? AppColors.warning : AppColors.gray,
         onTap: _navigateToNotifications,
         badgeCount: _unreadNotifications > 0 ? _unreadNotifications : null,
@@ -867,16 +1061,18 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   padding: screenSize == ScreenSize.large
                       ? const EdgeInsets.symmetric(vertical: 22, horizontal: 16)
                       : screenSize == ScreenSize.medium
-                      ? const EdgeInsets.symmetric(vertical: 20, horizontal: 12)
-                      : const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+                          ? const EdgeInsets.symmetric(
+                              vertical: 20, horizontal: 12)
+                          : const EdgeInsets.symmetric(
+                              vertical: 18, horizontal: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
-                      color: color.withOpacity(0.2),
+                      color: color.withValues(alpha: 0.2),
                       width: 1.5,
                     ),
                   ),
-                  shadowColor: color.withOpacity(0.1),
+                  shadowColor: color.withValues(alpha: 0.1),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -902,7 +1098,6 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   ],
                 ),
               ),
-
               if (badgeCount != null && badgeCount > 0)
                 Positioned(
                   right: 8,
@@ -916,7 +1111,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                       border: Border.all(color: Colors.white, width: 2),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
+                          color: Colors.black.withValues(alpha: 0.2),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
                         ),
@@ -949,8 +1144,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'المناقصات المتاحة',
-              style: TextStyle(
+              AppStrings.availableTenders(context), // ✅
+              style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: AppColors.black,
@@ -960,7 +1155,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             TextButton(
               onPressed: _navigateToTenders,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -969,30 +1165,31 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'عرض الكل',
-                    style: TextStyle(
+                    AppStrings.viewAll(context), // ✅
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.arrow_back_ios_new, size: 14, color: AppColors.primary),
+                  const Icon(Icons.arrow_back_ios_new,
+                      size: 14, color: AppColors.primary),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-
         if (_isLoadingBidsCount)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: AppColors.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+              border:
+                  Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1007,8 +1204,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  'جاري تحميل عدد العروض...',
-                  style: TextStyle(
+                  AppStrings.loadingBidsCount(context), // ✅
+                  style: const TextStyle(
                     color: AppColors.primary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1025,7 +1222,6 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               ],
             ),
           ),
-
         LayoutBuilder(
           builder: (context, constraints) {
             final screenSize = _getScreenSize(context);
@@ -1035,7 +1231,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 24,
                   mainAxisSpacing: 24,
@@ -1071,13 +1267,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
         border: Border.all(
-          color: AppColors.lightGray.withOpacity(0.5),
+          color: AppColors.lightGray.withValues(alpha: 0.5),
           width: 1,
         ),
       ),
@@ -1093,7 +1289,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   children: [
                     Text(
                       tender.title,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: AppColors.black,
@@ -1105,11 +1301,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.business_outlined, size: 16, color: AppColors.gray),
+                        const Icon(Icons.business_outlined,
+                            size: 16, color: AppColors.gray),
                         const SizedBox(width: 6),
                         Text(
-                          tender.companyName ?? "غير معروف",
-                          style: TextStyle(
+                          tender.companyName ??
+                              AppStrings.unknown(context), // ✅
+                          style: const TextStyle(
                             fontSize: 14,
                             color: AppColors.gray,
                             fontWeight: FontWeight.w500,
@@ -1121,7 +1319,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [AppColors.primary, AppColors.primaryLight],
@@ -1131,7 +1330,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${tender.budget.toStringAsFixed(0)} ₪',
+                  '${tender.budget.toStringAsFixed(0)} شيكل',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.white,
@@ -1146,7 +1345,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             children: [
               _buildTenderInfo(
                 Icons.calendar_today_outlined,
-                '${tender.daysLeft} يوم',
+                AppStrings.daysLeftFormat(context, tender.daysLeft), // ✅
                 AppColors.gray,
               ),
               const SizedBox(width: 20),
@@ -1161,15 +1360,16 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 child: OutlinedButton(
                   onPressed: () => _navigateToTenderDetails(tender.id),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.primary, width: 1.5),
+                    side:
+                        const BorderSide(color: AppColors.primary, width: 1.5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
-                    'تفاصيل',
-                    style: TextStyle(
+                    AppStrings.details(context), // ✅
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
@@ -1180,9 +1380,10 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => _navigateToSubmitBid(tender.id),
+                  onPressed: () =>
+                      context.push('/provider/tenders/${tender.id}/submit-bid'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.secondary,
                     foregroundColor: AppColors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -1193,7 +1394,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.send_outlined, size: 18),
+                      Icon(Icons.request_quote, size: 18),
                       SizedBox(width: 8),
                       Text(
                         'تقديم عرض',
@@ -1224,14 +1425,14 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 15,
             spreadRadius: 1,
             offset: const Offset(0, 6),
           ),
         ],
         border: Border.all(
-          color: AppColors.lightGray.withOpacity(0.5),
+          color: AppColors.lightGray.withValues(alpha: 0.5),
           width: 1,
         ),
       ),
@@ -1247,7 +1448,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   children: [
                     Text(
                       tender.title,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: AppColors.black,
@@ -1255,10 +1456,10 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                       maxLines: 2,
                     ),
                     const SizedBox(height: 12),
-                    if (tender.description != null && tender.description!.isNotEmpty)
+                    if (tender.description.isNotEmpty)
                       Text(
-                        tender.description!,
-                        style: TextStyle(
+                        tender.description,
+                        style: const TextStyle(
                           fontSize: 15,
                           color: AppColors.gray,
                           height: 1.5,
@@ -1272,7 +1473,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               const SizedBox(width: 24),
               Container(
                 width: 140,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [AppColors.primary, AppColors.primaryLight],
@@ -1284,15 +1486,15 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 child: Column(
                   children: [
                     Text(
-                      'الميزانية',
+                      AppStrings.budget(context), // ✅
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.white.withOpacity(0.9),
+                        color: AppColors.white.withValues(alpha: 0.9),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${tender.budget.toStringAsFixed(0)} ₪',
+                      '${tender.budget.toStringAsFixed(0)} شيكل',
                       style: const TextStyle(
                         fontSize: 18,
                         color: AppColors.white,
@@ -1311,12 +1513,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             spacing: 16,
             runSpacing: 12,
             children: [
-              if (tender.location != null && tender.location!.isNotEmpty)
+              if (tender.location.isNotEmpty)
                 _buildWebInfoChip(
                   icon: Icons.location_on_outlined,
-                  text: tender.location!,
+                  text: tender.location,
                 ),
-              if (tender.categoryName != null && tender.categoryName!.isNotEmpty)
+              if (tender.categoryName != null &&
+                  tender.categoryName!.isNotEmpty)
                 _buildWebInfoChip(
                   icon: Icons.category_outlined,
                   text: tender.categoryName!,
@@ -1324,7 +1527,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               _buildBidsCountChip(tender.id, bidsCount),
               _buildTenderInfo(
                 Icons.calendar_today_outlined,
-                '${tender.daysLeft} يوم متبقية',
+                AppStrings.daysLeftFormat(context, tender.daysLeft), // ✅
                 AppColors.gray,
               ),
             ],
@@ -1338,12 +1541,14 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 child: OutlinedButton.icon(
                   onPressed: () => _navigateToTenderDetails(tender.id),
                   icon: const Icon(Icons.visibility_outlined),
-                  label: const Text(
-                    'عرض التفاصيل',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  label: Text(
+                    AppStrings.viewDetails(context), // ✅
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.primary, width: 1.5),
+                    side:
+                        const BorderSide(color: AppColors.primary, width: 1.5),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -1355,14 +1560,15 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               Expanded(
                 flex: 3,
                 child: ElevatedButton.icon(
-                  onPressed: () => _navigateToSubmitBid(tender.id),
-                  icon: const Icon(Icons.send_outlined),
+                  onPressed: () =>
+                      context.push('/provider/tenders/${tender.id}/submit-bid'),
+                  icon: const Icon(Icons.request_quote_outlined),
                   label: const Text(
-                    'تقديم عرض الآن',
+                    'تقديم عرض',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.secondary,
                     foregroundColor: AppColors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
@@ -1401,9 +1607,9 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.05),
+        color: AppColors.primary.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary.withOpacity(0.1)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1412,7 +1618,7 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           const SizedBox(width: 6),
           Text(
             text,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
               color: AppColors.black,
               fontWeight: FontWeight.w500,
@@ -1429,18 +1635,18 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     bool showLoading = false;
 
     if (_isLoadingBidsCount && !_bidsCounts.containsKey(tenderId)) {
-      displayText = 'جاري التحميل...';
+      displayText = AppStrings.loading(context); // ✅
       color = AppColors.gray;
       showLoading = true;
     } else {
-      displayText = '$bidsCount عروض';
+      displayText = AppStrings.bidsCountFormat(context, bidsCount); // ✅
       color = bidsCount > 0 ? AppColors.primary : AppColors.gray;
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1477,18 +1683,19 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.secondary.withOpacity(0.1),
+        color: AppColors.secondary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.secondary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.secondary.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.request_quote_outlined, size: 16, color: AppColors.secondary),
+          const Icon(Icons.request_quote_outlined,
+              size: 16, color: AppColors.secondary),
           const SizedBox(width: 6),
           Text(
-            '$bidsCount عروض',
-            style: TextStyle(
+            AppStrings.bidsCountFormat(context, bidsCount), // ✅
+            style: const TextStyle(
               fontSize: 14,
               color: AppColors.secondary,
               fontWeight: FontWeight.w600,
@@ -1507,8 +1714,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'عروضي الأخيرة',
-              style: TextStyle(
+              AppStrings.recentBids(context), // ✅
+              style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: AppColors.black,
@@ -1518,7 +1725,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             TextButton(
               onPressed: _navigateToMyBids,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -1527,22 +1735,22 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'عرض الكل',
-                    style: TextStyle(
+                    AppStrings.viewAll(context), // ✅
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.arrow_back_ios_new, size: 14, color: AppColors.primary),
+                  const Icon(Icons.arrow_back_ios_new,
+                      size: 14, color: AppColors.primary),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-
         LayoutBuilder(
           builder: (context, constraints) {
             final screenSize = _getScreenSize(context);
@@ -1555,7 +1763,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               );
             } else {
               return Column(
-                children: _myBids.map((bid) => _buildMobileBidCard(bid)).toList(),
+                children:
+                    _myBids.map((bid) => _buildMobileBidCard(bid)).toList(),
               );
             }
           },
@@ -1575,13 +1784,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
           border: Border.all(
-            color: AppColors.lightGray.withOpacity(0.5),
+            color: AppColors.lightGray.withValues(alpha: 0.5),
             width: 1,
           ),
         ),
@@ -1591,10 +1800,10 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: _getBidStatusColor(bid.status).withOpacity(0.08),
+                color: _getBidStatusColor(bid.status).withValues(alpha: 0.08),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: _getBidStatusColor(bid.status).withOpacity(0.2),
+                  color: _getBidStatusColor(bid.status).withValues(alpha: 0.2),
                   width: 1.5,
                 ),
               ),
@@ -1610,8 +1819,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    bid.tender?.title ?? 'مناقصة غير معروفة',
-                    style: TextStyle(
+                    bid.tender?.title ?? AppStrings.unknownTender(context), // ✅
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppColors.black,
@@ -1622,22 +1831,25 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.attach_money_outlined, size: 15, color: AppColors.gray),
+                      const Icon(Icons.attach_money_outlined,
+                          size: 15, color: AppColors.gray),
                       const SizedBox(width: 4),
                       Text(
-                        '${bid.financialAmount.toStringAsFixed(0)} ₪',
-                        style: TextStyle(
+                        '${bid.financialAmount.toStringAsFixed(0)} شيكل',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.gray,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Icon(Icons.schedule_outlined, size: 15, color: AppColors.gray),
+                      const Icon(Icons.schedule_outlined,
+                          size: 15, color: AppColors.gray),
                       const SizedBox(width: 4),
                       Text(
-                        '${bid.durationDays} يوم',
-                        style: TextStyle(
+                        AppStrings.durationFormat(
+                            context, bid.durationDays), // ✅
+                        style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.gray,
                           fontWeight: FontWeight.w500,
@@ -1651,14 +1863,15 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
-                color: _getBidStatusColor(bid.status).withOpacity(0.08),
+                color: _getBidStatusColor(bid.status).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: _getBidStatusColor(bid.status).withOpacity(0.2),
+                  color: _getBidStatusColor(bid.status).withValues(alpha: 0.2),
                 ),
               ),
               child: Text(
-                _getBidStatusText(bid.status),
+                _getBidStatusText(
+                    bid.status), // ✅ هذه تستخدم النصوص العربية مباشرة
                 style: TextStyle(
                   fontSize: 12,
                   color: _getBidStatusColor(bid.status),
@@ -1683,13 +1896,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
         border: Border.all(
-          color: AppColors.lightGray.withOpacity(0.5),
+          color: AppColors.lightGray.withValues(alpha: 0.5),
           width: 1,
         ),
       ),
@@ -1702,10 +1915,10 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.1),
+                  color: statusColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: statusColor.withOpacity(0.2),
+                    color: statusColor.withValues(alpha: 0.2),
                     width: 2,
                   ),
                 ),
@@ -1721,8 +1934,9 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bid.tender?.title ?? 'مناقصة غير معروفة',
-                      style: TextStyle(
+                      bid.tender?.title ??
+                          AppStrings.unknownTender(context), // ✅
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.black,
@@ -1737,11 +1951,12 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.attach_money_outlined, size: 16, color: AppColors.gray),
+                            const Icon(Icons.attach_money_outlined,
+                                size: 16, color: AppColors.gray),
                             const SizedBox(width: 4),
                             Text(
-                              '${bid.financialAmount.toStringAsFixed(0)} ₪',
-                              style: TextStyle(
+                              '${bid.financialAmount.toStringAsFixed(0)} شيكل',
+                              style: const TextStyle(
                                 fontSize: 15,
                                 color: AppColors.gray,
                                 fontWeight: FontWeight.w500,
@@ -1752,11 +1967,13 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.schedule_outlined, size: 16, color: AppColors.gray),
+                            const Icon(Icons.schedule_outlined,
+                                size: 16, color: AppColors.gray),
                             const SizedBox(width: 4),
                             Text(
-                              '${bid.durationDays} يوم',
-                              style: TextStyle(
+                              AppStrings.durationFormat(
+                                  context, bid.durationDays), // ✅
+                              style: const TextStyle(
                                 fontSize: 15,
                                 color: AppColors.gray,
                                 fontWeight: FontWeight.w500,
@@ -1776,10 +1993,10 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.08),
+              color: statusColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: statusColor.withOpacity(0.2),
+                color: statusColor.withValues(alpha: 0.2),
                 width: 1.5,
               ),
             ),
@@ -1787,7 +2004,8 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  _getBidStatusText(bid.status),
+                  _getBidStatusText(
+                      bid.status), // ✅ هذه تستخدم النصوص العربية مباشرة
                   style: TextStyle(
                     fontSize: 15,
                     color: statusColor,
@@ -1814,9 +2032,9 @@ class _ProviderDashboardState extends State<ProviderDashboard> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
-              'عرض التفاصيل',
-              style: TextStyle(
+            child: Text(
+              AppStrings.viewDetails(context), // ✅
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),

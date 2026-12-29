@@ -1,150 +1,137 @@
 // lib/core/services/bid_service.dart
-import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:tenders_platform/core/api/api_client.dart';
 import 'package:tenders_platform/core/api/api_endpoints.dart';
+import 'package:tenders_platform/core/services/tender_service.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/shared/models/bid_model.dart';
+
+import '../../shared/models/tender_model.dart';
+import 'notification_service.dart';
 
 class BidService {
   final ApiClient _apiClient = ApiClient();
   final Storage _storage = Storage();
 
   Future<BidModel> submitBid(
-      int tenderId,
-      double financialAmount,
-      String technicalProposal,
-      int durationDays,
-      String? notes,
-      ) async {
+    int tenderId,
+    double financialAmount,
+    String technicalProposal,
+    int durationDays,
+    String? notes,
+    String? currency,
+  ) async {
     try {
-      print('🚀 === بدء تقديم العرض ===');
-
-      // جلب بيانات المستخدم مع await للاثنين
+      // جلب بيانات المستخدم
       final token = await _storage.getToken();
-      final userId = await _storage.getUserId(); // ⬅️ ⬅️ ⬅️ هنا التعديل الأساسي!
-
-      print('👤 User ID: $userId');
-      print('🔑 Token موجود: ${token != null ? "نعم" : "لا"}');
+      final userId = await _storage.getUserId();
+      await _storage.getUserName();
 
       if (token == null || userId == null) {
         throw Exception('يجب تسجيل الدخول أولاً');
       }
 
-      // تحضير البيانات
-      final Map<String, dynamic> data = {
+      // تحضير البيانات للإرسال
+      final normalizedCurrency = _normalizeCurrency(currency);
+      final Map<String, dynamic> finalData = {
         'tender_id': tenderId,
-        'user_id': userId,
+        'user_id': userId.toString(),
         'financial_amount': financialAmount,
         'technical_proposal': technicalProposal,
         'duration_days': durationDays,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (normalizedCurrency != null) 'currency': normalizedCurrency,
       };
 
-      print('📦 البيانات المرسلة:');
-      print(jsonEncode(data));
-// في دالة submitBid في bid_service.dart، أضف قبل final endpoint:
-      print('🔍 التحقق النهائي المكثف:');
-      final Map<String, dynamic> finalData = {};
-
-// 🔴 تحويل كل قيمة يدوياً
-      finalData['tender_id'] = tenderId;
-      finalData['user_id'] = userId.toString(); // ⬅️ تأكد String
-      finalData['financial_amount'] = financialAmount;
-      finalData['technical_proposal'] = technicalProposal;
-      finalData['duration_days'] = durationDays;
-      if (notes != null && notes.isNotEmpty) {
-        finalData['notes'] = notes;
-      }
-
-      print('✅ البيانات المعدة للإرسال:');
-      finalData.forEach((key, value) {
-        print('   $key: "$value" (${value.runtimeType})');
-      });
-
-// 🔴 محاولة jsonEncode نهائية
-      try {
-        final jsonString = jsonEncode(finalData);
-        print('✅ jsonEncode نجح! طول النص: ${jsonString.length}');
-      } catch (e) {
-        print('❌ فشل jsonEncode: $e');
-        throw Exception('فشل في تحويل البيانات: $e');
-      }
+      finalData.forEach((key, value) {});
 
       final endpoint = ApiEndpoints.submitBid(tenderId);
-      print('🌐 الإرسال إلى: $endpoint');
 
-// 🔴 أرسل finalData بدلاً من data
       final response = await _apiClient.post(endpoint, data: finalData);
-
-
       final responseData = response.data;
-      print('✅ الرد من الخادم: ${jsonEncode(responseData)}');
 
       if (responseData['success'] == true && responseData['data'] != null) {
-        print('🎉 تم تقديم العرض بنجاح!');
-
-        // طباعة تفاصيل البيانات المستلمة
-        print('🔍 تفاصيل البيانات المستلمة:');
         final serverData = responseData['data'] as Map<String, dynamic>;
-        serverData.forEach((key, value) {
-          print('   $key: $value (${value.runtimeType})');
-        });
 
-        // التحويل الآمن للبيانات
+        BidModel bid;
         try {
-          final bid = BidModel.fromJson(serverData);
-          print('✅ تم تحويل البيانات بنجاح إلى BidModel');
-          print('📊 بيانات العرض المحولة:');
-          print('   - ID: ${bid.id}');
-          print('   - Tender ID: ${bid.tenderId}');
-          print('   - User ID: ${bid.userId}');
-          print('   - Financial Amount: ${bid.financialAmount}');
-          print('   - Duration Days: ${bid.durationDays}');
-          print('   - Is Selected: ${bid.isSelected}');
-
-          return bid;
-        } catch (e, stackTrace) {
-          print('❌ خطأ في تحويل البيانات: $e');
-          print('❌ Stack Trace: $stackTrace');
-
-          // التحويل اليدوي في حالة الخطأ
-          print('🔄 محاولة التحويل اليدوي...');
-
-          return BidModel(
+          bid = BidModel.fromJson(serverData);
+        } catch (e) {
+          // التحويل اليدوي مع جميع المعلمات المطلوبة
+          bid = BidModel(
             id: _parseInt(serverData['id']),
             tenderId: _parseInt(serverData['tender_id']),
             userId: _parseInt(serverData['user_id']),
             financialAmount: _parseDouble(serverData['financial_amount']),
-            technicalProposal: serverData['technical_proposal'].toString(),
             durationDays: _parseInt(serverData['duration_days']),
-            notes: serverData['notes']?.toString(),
-            isSelected: _parseBool(serverData['is_selected']),
+            // جميع المعلمات المطلوبة
+            proposal: serverData['proposal']?.toString() ?? technicalProposal,
+            technicalProposal: serverData['technical_proposal']?.toString() ??
+                technicalProposal,
+            notes: serverData['notes']?.toString() ?? notes ?? '',
+            status: serverData['status']?.toString() ?? 'pending',
             createdAt: _parseDateTime(serverData['created_at']),
             updatedAt: _parseDateTime(serverData['updated_at']),
-            tender: null,
             user: null,
+            tender: null,
+            isSelected: _parseBool(serverData['is_selected']),
+            isWinning: _parseBool(serverData['is_winning']),
           );
         }
+
+        // ✅ إرسال إشعار إلى صاحب المناقصة
+        try {
+          final notificationService = NotificationService();
+          final tenderService = TenderService();
+          final tender = await tenderService.getTenderDetails(tenderId);
+
+          // احصل على معلومات المستخدم الحالي
+          final storage = Storage();
+          final userName = await storage.getUserName() ?? 'مزود خدمة جديد';
+
+          // استخدم الطريقة المحسنة
+          await notificationService.sendBidSubmittedNotificationV2(
+            tenderId: tenderId,
+            bidId: bid.id,
+            tenderTitle: tender.title,
+            providerName: userName,
+            companyUserId: tender.companyId,
+          );
+        } catch (e) {
+          // ✅ المحاولة البديلة: إنشاء إشعار مباشر
+          try {
+            final notificationService = NotificationService();
+            final storage = Storage();
+            final userName = await storage.getUserName() ?? 'مزود خدمة جديد';
+            final tenderService = TenderService();
+            final tender = await tenderService.getTenderDetails(tenderId);
+
+            await notificationService.createNotification(
+              userId: tender.companyId,
+              title: 'عرض جديد على مناقصتك 📋',
+              message: 'قدم $userName عرضًا على مناقصتك "${tender.title}"',
+              type: 'bid_submitted',
+              tenderId: tenderId,
+              bidId: bid.id,
+              data: {
+                'tender_id': tenderId,
+                'bid_id': bid.id,
+                'tender_title': tender.title,
+                'provider_name': userName,
+                'action': 'view_bids',
+              },
+            );
+          } catch (e2) {
+            // Best-effort: failure is intentionally ignored here.
+          }
+        }
+
+        return bid;
       } else {
         final errorMsg = responseData['message'] ?? 'فشل في تقديم العرض';
-        print('❌ $errorMsg');
         throw Exception(errorMsg);
       }
-    } on DioException catch (e) {
-      print('❌ خطأ Dio: ${e.message}');
-      print('❌ الرد: ${e.response?.data}');
-
-      String errorMessage = 'تعذر تقديم العرض';
-      if (e.response?.data != null && e.response!.data is Map) {
-        final errorData = e.response!.data as Map;
-        errorMessage = errorData['message']?.toString() ?? errorMessage;
-      }
-
-      throw Exception(errorMessage);
-    } catch (e, stackTrace) {
-      print('❌ خطأ غير متوقع: $e');
-      print('❌ Stack Trace: $stackTrace');
+    } catch (e) {
       throw Exception('خطأ غير متوقع: $e');
     }
   }
@@ -191,6 +178,19 @@ class BidService {
     return DateTime.now();
   }
 
+  String? _normalizeCurrency(String? currency) {
+    if (currency == null || currency.trim().isEmpty) return null;
+    final value = currency.trim().toLowerCase();
+    if (value == 'usd' || value.contains('دولار') || value.contains('dollar')) {
+      return 'USD';
+    }
+    if (value == 'ils' || value.contains('شيكل') || value.contains('shekel')) {
+      return 'ILS';
+    }
+    return currency.toUpperCase();
+  }
+
+// ✅ دالة معدلة تقبل status
   Future<List<BidModel>> getProviderBids({
     int? tenderId,
     String? status,
@@ -198,8 +198,6 @@ class BidService {
     int perPage = 10,
   }) async {
     try {
-      print('🔍 جلب عروض المورد - صفحة $page');
-
       final Map<String, dynamic> query = {
         'page': page,
         'per_page': perPage,
@@ -216,63 +214,35 @@ class BidService {
 
       if (data['success'] == true && data['data'] != null) {
         final bidsData = data['data']['data'] as List<dynamic>? ?? [];
-        print('✅ تم جلب ${bidsData.length} عرض');
         return bidsData.map((json) => BidModel.fromJson(json)).toList();
       }
 
-      print('⚠️ لا توجد عروض');
       return [];
     } catch (e) {
-      print('❌ خطأ في جلب عروض المورد: $e');
       return [];
-    }
-  }
-
-  Future<BidModel> getBidDetails(int bidId) async {
-    try {
-      print('🔍 جلب تفاصيل العرض #$bidId');
-
-      final response = await _apiClient.get(ApiEndpoints.bidDetails(bidId));
-      final data = response.data;
-
-      if (data['success'] == true && data['data'] != null) {
-        print('✅ تم جلب تفاصيل العرض');
-        return BidModel.fromJson(data['data']);
-      }
-
-      throw Exception('لم يتم العثور على العرض');
-    } catch (e) {
-      print('❌ خطأ في جلب تفاصيل العرض: $e');
-      throw Exception('تعذر جلب تفاصيل العرض');
     }
   }
 
   Future<void> updateBidStatus(int bidId, bool isSelected) async {
     try {
-      print('✏️ تحديث حالة العرض #$bidId إلى ${isSelected ? "مقبول" : "معلق"}');
-
       await _apiClient.put(
         ApiEndpoints.bidDetails(bidId),
         data: {'is_selected': isSelected},
       );
-
-      print('✅ تم تحديث حالة العرض بنجاح');
     } catch (e) {
-      print('❌ خطأ في تحديث حالة العرض: $e');
       rethrow;
     }
   }
 
   Future<Map<String, dynamic>> getBidStats() async {
     try {
-      print('📊 جلب إحصائيات العروض');
-
       final bids = await getProviderBids();
 
       final total = bids.length;
       final pending = bids.where((b) => b.isPending).length;
       final accepted = bids.where((b) => b.isAccepted).length;
-      final totalAmount = bids.fold(0.0, (sum, bid) => sum + bid.financialAmount);
+      final totalAmount =
+          bids.fold(0.0, (sum, bid) => sum + bid.financialAmount);
 
       final stats = {
         'total': total,
@@ -281,10 +251,8 @@ class BidService {
         'totalAmount': totalAmount,
       };
 
-      print('✅ الإحصائيات: $stats');
       return stats;
     } catch (e) {
-      print('❌ خطأ في جلب الإحصائيات: $e');
       return {
         'total': 0,
         'pending': 0,
@@ -306,8 +274,6 @@ class BidService {
     int perPage = 10,
   }) async {
     try {
-      print('🔍 فلترة العروض');
-
       final Map<String, dynamic> query = {
         'page': page,
         'per_page': perPage,
@@ -329,13 +295,11 @@ class BidService {
 
       if (data['success'] == true && data['data'] != null) {
         final bidsData = data['data']['data'] as List<dynamic>? ?? [];
-        print('✅ تم فلترة ${bidsData.length} عرض');
         return bidsData.map((json) => BidModel.fromJson(json)).toList();
       }
 
       return [];
     } catch (e) {
-      print('❌ خطأ في فلترة العروض: $e');
       return [];
     }
   }
@@ -348,8 +312,6 @@ class BidService {
     String? search,
   }) async {
     try {
-      print('🏢 جلب عروض الشركة - صفحة $page');
-
       final Map<String, dynamic> query = {
         'page': page,
         'per_page': perPage,
@@ -367,22 +329,17 @@ class BidService {
 
       if (data['success'] == true && data['data'] != null) {
         final bidsData = data['data']['data'] as List<dynamic>? ?? [];
-        print('✅ تم جلب ${bidsData.length} عرض للشركة');
         return bidsData.map((json) => BidModel.fromJson(json)).toList();
       }
 
-      print('⚠️ لا توجد عروض للشركة');
       return [];
     } catch (e) {
-      print('❌ خطأ في جلب عروض الشركة: $e');
       return [];
     }
   }
 
   Future<List<BidModel>> getTenderBidsForCompany(int tenderId) async {
     try {
-      print('📋 جلب عروض المناقصة #$tenderId (للشركة)');
-
       final response = await _apiClient.get(
         ApiEndpoints.tenderBids(tenderId),
       );
@@ -391,21 +348,17 @@ class BidService {
 
       if (data['success'] == true && data['data'] != null) {
         final bidsData = data['data'] as List<dynamic>? ?? [];
-        print('✅ تم جلب ${bidsData.length} عرض للمناقصة #$tenderId');
         return bidsData.map((json) => BidModel.fromJson(json)).toList();
       }
 
       return [];
     } catch (e) {
-      print('❌ خطأ في جلب عروض المناقصة: $e');
       return [];
     }
   }
 
   Future<Map<String, dynamic>> selectWinningBid(int tenderId, int bidId) async {
     try {
-      print('🏆 اختيار العرض الفائز #$bidId للمناقصة #$tenderId');
-
       final response = await _apiClient.post(
         ApiEndpoints.selectBid(tenderId, bidId),
       );
@@ -413,8 +366,6 @@ class BidService {
       final data = response.data;
 
       if (data['success'] == true) {
-        print('✅ تم اختيار العرض الفائز بنجاح');
-
         // تحديث حالة العرض محلياً
         await updateBidStatus(bidId, true);
 
@@ -427,21 +378,58 @@ class BidService {
         throw Exception(data['message'] ?? 'فشل في اختيار العرض الفائز');
       }
     } catch (e) {
-      print('❌ خطأ في اختيار العرض الفائز: $e');
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> selectWinningBidWithNotification(
+    int tenderId,
+    int bidId,
+    String tenderTitle,
+    String companyName,
+    double winningAmount,
+  ) async {
+    try {
+      // 1. اختيار العرض الفائز
+      final result = await selectWinningBid(tenderId, bidId);
+
+      if (result['success'] == true) {
+        // 2. الحصول على معلومات المزود من العرض
+        final bidDetails = await getBidDetails(bidId);
+        final providerUserId = bidDetails.userId;
+
+        // 3. إرسال إشعار الفوز للمزود
+        final notificationService = NotificationService();
+        await notificationService.sendBidWonNotificationV2(
+          tenderId: tenderId,
+          bidId: bidId,
+          tenderTitle: tenderTitle,
+          companyName: companyName,
+          providerUserId: providerUserId,
+          winningAmount: winningAmount,
+        );
+
+        return {
+          'success': true,
+          'message': 'تم اختيار العرض الفائز وإرسال الإشعار بنجاح',
+          'data': result['data'],
+        };
+      }
+
+      return result;
+    } catch (e) {
       rethrow;
     }
   }
 
   Future<Map<String, dynamic>> getCompanyBidStats() async {
     try {
-      print('📊 جلب إحصائيات عروض الشركة');
-
       final bids = await getCompanyBids();
 
       final total = bids.length;
       final pending = bids.where((b) => b.isPending).length;
       final accepted = bids.where((b) => b.isAccepted).length;
-      final rejected = bids.where((b) => !b.isPending && !b.isAccepted).length;
+      final rejected = bids.where((b) => b.isRejected).length;
 
       final tenders = bids.map((b) => b.tenderId).toSet().length;
 
@@ -456,10 +444,8 @@ class BidService {
             : 0.0,
       };
 
-      print('✅ إحصائيات عروض الشركة: $stats');
       return stats;
     } catch (e) {
-      print('❌ خطأ في جلب إحصائيات الشركة: $e');
       return {
         'total': 0,
         'pending': 0,
@@ -468,6 +454,188 @@ class BidService {
         'tenders': 0,
         'avgAmount': 0.0,
       };
+    }
+  }
+
+  // دالة مساعدة لإنشاء BidModel يدوياً
+  BidModel createBidModel({
+    required int id,
+    required int tenderId,
+    required int userId,
+    required double financialAmount,
+    required int durationDays,
+    String proposal = '',
+    String technicalProposal = '',
+    String notes = '',
+    String status = 'pending',
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    User? user,
+    TenderModel? tender,
+    bool isSelected = false,
+    bool isWinning = false,
+  }) {
+    return BidModel(
+      id: id,
+      tenderId: tenderId,
+      userId: userId,
+      financialAmount: financialAmount,
+      durationDays: durationDays,
+      proposal: proposal,
+      technicalProposal: technicalProposal,
+      notes: notes,
+      status: status,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      user: user,
+      tender: tender,
+      isSelected: isSelected,
+      isWinning: isWinning,
+    );
+  }
+
+  // ✅ الحصول على عرض المستخدم (المورد) لمناقصة محددة
+  Future<BidModel?> getProviderBidForTender(int tenderId) async {
+    try {
+      final userId = await _storage.getUserId();
+      if (userId == null) return null;
+
+      final endpoint = ApiEndpoints.getProviderBidForTender(
+          tenderId, int.parse(userId.toString()));
+      final response = await _apiClient.get(endpoint);
+
+      if (response.data['success'] == true && response.data['data'] != null) {
+        return BidModel.fromJson(response.data['data'] as Map<String, dynamic>);
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // ✅ حذف عرض
+  Future<void> deleteBid(int bidId) async {
+    try {
+      final endpoint = ApiEndpoints.deleteBid(bidId);
+      final response = await _apiClient.delete(endpoint);
+
+      if (response.data['success'] != true) {
+        throw Exception(response.data['message'] ?? 'فشل حذف العرض');
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<BidModel> updateBid({
+    required int bidId,
+    required double financialAmount,
+    required int durationDays,
+    required String technicalProposal,
+    String? notes,
+    String? currency,
+  }) async {
+    try {
+      // ✅ تغيير من patch إلى put
+      final response = await _apiClient.put(
+        ApiEndpoints.bidDetails(bidId), // هذا سيكون '/api/bids/$bidId'
+        data: {
+          'financial_amount': financialAmount,
+          'duration_days': durationDays,
+          'technical_proposal': technicalProposal,
+          'notes': notes ?? '',
+          if (currency != null) 'currency': _normalizeCurrency(currency),
+        },
+      );
+
+      if (response.data['success'] == true && response.data['data'] != null) {
+        return BidModel.fromJson(response.data['data'] as Map<String, dynamic>);
+      }
+
+      throw Exception(response.data['message'] ?? 'فشل تعديل العرض');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// ✅ دالة لجلب تفاصيل العرض للشركات (من خلال المناقصة)
+  Future<BidModel> getBidDetailsForCompany(int bidId) async {
+    try {
+      // 1. جلب كل مناقصات الشركة
+      final tenderService = TenderService();
+      final companyTenders = await tenderService.getMyTenders();
+
+      // 2. لكل مناقصة، نجلب عروضها
+      List<BidModel> allBids = [];
+
+      for (var tender in companyTenders) {
+        try {
+          // ✅ استخدام الـ route الصحيح: /api/tenders/{id}/bids
+          final response =
+              await _apiClient.get('/api/tenders/${tender.id}/bids');
+          final data = response.data;
+
+          if (data['success'] == true && data['data'] != null) {
+            final bidsData = data['data'] as List<dynamic>? ?? [];
+            final tenderBids =
+                bidsData.map((json) => BidModel.fromJson(json)).toList();
+            allBids.addAll(tenderBids);
+          }
+        } catch (e) {
+          // Best-effort: failure is intentionally ignored here.
+        }
+      }
+
+      // 3. البحث عن العرض المطلوب
+      if (allBids.isEmpty) {
+        throw Exception('لا توجد عروض في مناقصاتك');
+      }
+
+      final bid = allBids.firstWhere(
+        (b) => b.id == bidId,
+        orElse: () => throw Exception('العرض غير موجود في مناقصاتك'),
+      );
+
+      // 4. جلب تفاصيل إضافية إذا لزم الأمر
+      if (bid.tender == null) {
+        // إضافة معلومات المناقصة
+        final tender = await tenderService.getTenderDetails(bid.tenderId);
+        return bid.copyWith(tender: tender);
+      }
+
+      return bid;
+    } catch (e) {
+      throw Exception(
+          'تعذر جلب تفاصيل العرض: ${e.toString().replaceAll('Exception: ', '')}');
+    }
+  }
+
+  Future<BidModel> getBidDetails(int bidId) async {
+    try {
+      // التحقق من نوع المستخدم
+      final userType = await _storage.getUserType();
+
+      // إذا كان المستخدم شركة، استخدم الدالة الخاصة بالشركات
+      if (userType == 'company') {
+        return await getBidDetailsForCompany(bidId);
+      }
+
+      // للمزودين، استخدم API العرض المباشر
+      final response = await _apiClient.get(ApiEndpoints.bidDetails(bidId));
+      final data = response.data;
+
+      if (data['success'] == true && data['data'] != null) {
+        return BidModel.fromJson(data['data']);
+      }
+
+      throw Exception('لم يتم العثور على العرض');
+    } catch (e) {
+      // معالجة خاصة لحالة 403
+      if (e is DioException && e.response?.statusCode == 403) {
+        throw Exception('لا يمكنك مشاهدة هذا العرض لأنك لست مزود خدمة');
+      }
+
+      throw Exception('تعذر جلب تفاصيل العرض');
     }
   }
 }

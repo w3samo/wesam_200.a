@@ -1,15 +1,17 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart';
 import 'package:tenders_platform/core/services/bid_service.dart';
 import 'package:tenders_platform/core/services/tender_service.dart';
+import 'package:tenders_platform/features/bids/viewmodels/bids_viewmodel.dart';
 import 'package:tenders_platform/shared/models/bid_model.dart';
 import 'package:tenders_platform/shared/models/tender_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
 import 'package:tenders_platform/shared/widgets/empty_state.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 import 'package:tenders_platform/shared/widgets/loading_screen.dart';
-
-// أضف الاستيراد لـ BidDetailsPage
+import 'package:tenders_platform/core/utils/storage.dart';
 import 'bid_details_page.dart';
 
 class TenderBidsPage extends StatefulWidget {
@@ -22,7 +24,6 @@ class TenderBidsPage extends StatefulWidget {
 }
 
 class _TenderBidsPageState extends State<TenderBidsPage> {
-  final BidService _bidService = BidService();
   final TenderService _tenderService = TenderService();
 
   List<BidModel> _bids = [];
@@ -32,16 +33,34 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
   String _errorMessage = '';
   String _selectedFilter = 'all';
 
+  bool _isLoadingData = false;
+
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadData();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bidsVM = Provider.of<BidsViewModel>(context, listen: false);
+    bidsVM.getBidsForTender(widget.tenderId).then((bids) {
+      if (mounted) {
+        setState(() {
+          _bids = bids;
+        });
+      }
+    });
   }
 
   Future<void> _loadData() async {
-    if (!mounted) return;
+    if (_isLoadingData) return;
 
     setState(() {
+      _isLoadingData = true;
       _isLoading = true;
       _hasError = false;
     });
@@ -49,8 +68,10 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
     try {
       final tender = await _tenderService.getTenderDetails(widget.tenderId);
 
-      // استخدام دالة getTenderBids من TenderService
-      final bids = await _tenderService.getTenderBids(widget.tenderId);
+      if (!mounted) return;
+      final bidsVM = Provider.of<BidsViewModel>(context, listen: false);
+      final bids =
+          await bidsVM.getBidsForTender(widget.tenderId, forceRefresh: true);
 
       if (!mounted) return;
 
@@ -58,17 +79,16 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
         _tender = tender;
         _bids = bids;
         _isLoading = false;
+        _isLoadingData = false;
       });
-
     } catch (e) {
-      print('❌ خطأ في تحميل البيانات: $e');
-
       if (!mounted) return;
 
       setState(() {
         _hasError = true;
         _errorMessage = e.toString();
         _isLoading = false;
+        _isLoadingData = false;
       });
     }
   }
@@ -80,50 +100,85 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
   Future<void> _selectWinningBid(int bidId) async {
     if (_tender == null) return;
 
+    // طھط£ظƒظٹط¯ ظ‚ط¨ظ„ ط§ظ„ط§ط®طھظٹط§ط±
     final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('اختيار الفائز'),
-        content: const Text('هل أنت متأكد من اختيار هذا العرض كفائز للمناقصة؟\n\nهذا الإجراء لا يمكن التراجع عنه.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('إلغاء'),
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(AppStrings.selectWinner(context)),
+            content: Text(AppStrings.confirmSelectWinner(context)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(AppStrings.cancel(context)),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.success,
+                  foregroundColor: AppColors.white,
+                ),
+                child: Text(AppStrings.confirm(context)),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.success,
-            ),
-            child: const Text('تأكيد'),
-          ),
-        ],
-      ),
-    ) ?? false;
+        ) ??
+        false;
 
     if (!confirmed) return;
 
     try {
-      await _bidService.selectWinningBid(_tender!.id, bidId);
+      final bidService = BidService();
+      final storage = Storage();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم اختيار العرض الفائز بنجاح'),
-          backgroundColor: AppColors.success,
-          duration: Duration(seconds: 3),
-        ),
+      if (!mounted) return;
+      final companyFallback = AppStrings.company(context);
+      final bid = await bidService.getBidDetails(bidId);
+      final companyName = await storage.getUserName() ?? companyFallback;
+
+      final result = await bidService.selectWinningBidWithNotification(
+        _tender!.id,
+        bidId,
+        _tender!.title,
+        companyName,
+        bid.financialAmount,
       );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(result['message'] ?? AppStrings.winnerSelected(context)),
+                const SizedBox(height: 4),
+                Text(
+                  AppStrings.notificationSentToProvider(context),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.white.withValues(alpha: 0.9),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
 
       await _refreshData();
-
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('حدث خطأ: ${e.toString()}'),
-          backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content:
+                Text('${AppStrings.errorOccurred(context)}: ${e.toString()}'),
+            backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 
@@ -145,31 +200,40 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: _tender?.title ?? 'عروض المناقصة',
+        title: _tender?.title ?? AppStrings.tenderBids(context),
         showBackButton: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.black),
-            onPressed: _refreshData,
-            tooltip: 'تحديث',
+            onPressed: _isLoadingData ? null : _refreshData,
+            tooltip: AppStrings.refresh(context),
           ),
         ],
       ),
-      body: _buildBody(),
+      body: DashboardPageBackground(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1080),
+              child: _buildBody(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const LoadingScreen(message: 'جاري تحميل العروض...');
+      return LoadingScreen(message: AppStrings.loadingBids(context));
     }
 
     if (_hasError) {
       return EmptyState(
         icon: Icons.error_outline,
-        title: 'حدث خطأ',
+        title: AppStrings.errorOccurred(context),
         subtitle: _errorMessage,
-        actionText: 'إعادة المحاولة',
+        actionText: AppStrings.retry(context),
         onAction: _refreshData,
       );
     }
@@ -180,26 +244,26 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
       child: Column(
         children: [
           if (_tender != null) _buildTenderInfo(),
-
           _buildFilters(),
-
           Expanded(
             child: _bids.isEmpty
                 ? EmptyState(
-              icon: Icons.request_quote_outlined,
-              title: 'لا توجد عروض',
-              subtitle: 'لم يتم تقديم أي عروض على هذه المناقصة بعد',
-              actionText: 'تحديث',
-              onAction: _refreshData,
-            )
+                    icon: Icons.request_quote_outlined,
+                    title: AppStrings.noBids(context),
+                    subtitle: AppStrings.noBidsOnThisTender(context),
+                    actionText: AppStrings.refresh(context),
+                    onAction: _refreshData,
+                  )
                 : ListView.builder(
-              itemCount: _filteredBids.length,
-              padding: const EdgeInsets.all(16),
-              itemBuilder: (context, index) {
-                final bid = _filteredBids[index];
-                return _buildBidCard(bid);
-              },
-            ),
+                    key: ValueKey(
+                        'bids_list_${_bids.length}'), // ظ…ظپطھط§ط­ ظپط±ظٹط¯ ظ„ظ„طھط­ط¯ظٹط«
+                    itemCount: _filteredBids.length,
+                    padding: const EdgeInsets.all(16),
+                    itemBuilder: (context, index) {
+                      final bid = _filteredBids[index];
+                      return _buildBidCard(bid);
+                    },
+                  ),
           ),
         ],
       ),
@@ -207,91 +271,114 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
   }
 
   Widget _buildTenderInfo() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: AppColors.primary.withOpacity(0.05),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _tender!.title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.black,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: DashboardSurfaceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _tender!.title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.black,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Chip(
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-                label: Text(
-                  '${_tender!.budget.toStringAsFixed(0)} ₪',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.bold,
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Chip(
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                  label: Text(
+                    '${_tender!.budget.toStringAsFixed(0)} شيكل',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Chip(
-                backgroundColor: AppColors.success.withOpacity(0.1),
-                label: Text(
-                  '${_bids.length} عرض',
-                  style: TextStyle(
-                    color: AppColors.success,
-                    fontWeight: FontWeight.bold,
+                const SizedBox(width: 8),
+                Chip(
+                  backgroundColor: AppColors.success.withValues(alpha: 0.1),
+                  label: Text(
+                    AppStrings.bidsCountFormat(context, _bids.length),
+                    style: const TextStyle(
+                      color: AppColors.success,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildFilters() {
     final filters = [
-      {'value': 'all', 'label': 'الكل', 'color': AppColors.primary},
-      {'value': 'pending', 'label': 'قيد المراجعة', 'color': AppColors.warning},
-      {'value': 'accepted', 'label': 'مقبول', 'color': AppColors.success},
-      {'value': 'rejected', 'label': 'مرفوض', 'color': AppColors.error},
+      {
+        'value': 'all',
+        'label': AppStrings.all(context),
+        'color': AppColors.primary
+      },
+      {
+        'value': 'pending',
+        'label': AppStrings.pendingReview(context),
+        'color': AppColors.warning
+      },
+      {
+        'value': 'accepted',
+        'label': AppStrings.accepted(context),
+        'color': AppColors.success
+      },
+      {
+        'value': 'rejected',
+        'label': AppStrings.rejected(context),
+        'color': AppColors.error
+      },
     ];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: filters.map((filter) {
-            final isSelected = _selectedFilter == filter['value'];
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                selected: isSelected,
-                onSelected: (selected) {
-                  setState(() {
-                    _selectedFilter = filter['value'] as String;
-                  });
-                },
-                label: Text(
-                  filter['label'] as String,
-                  style: TextStyle(
-                    color: isSelected ? AppColors.white : filter['color'] as Color,
-                    fontWeight: FontWeight.w600,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: DashboardSurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: filters.map((filter) {
+              final isSelected = _selectedFilter == filter['value'];
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    setState(() {
+                      _selectedFilter = filter['value'] as String;
+                    });
+                  },
+                  label: Text(
+                    filter['label'] as String,
+                    style: TextStyle(
+                      color: isSelected
+                          ? AppColors.white
+                          : filter['color'] as Color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selectedColor: filter['color'] as Color,
+                  backgroundColor:
+                      (filter['color'] as Color).withValues(alpha: 0.1),
+                  checkmarkColor: AppColors.white,
+                  side: BorderSide(
+                    color: (filter['color'] as Color).withValues(alpha: 0.3),
                   ),
                 ),
-                selectedColor: filter['color'] as Color,
-                backgroundColor: (filter['color'] as Color).withOpacity(0.1),
-                checkmarkColor: AppColors.white,
-                side: BorderSide(
-                  color: (filter['color'] as Color).withOpacity(0.3),
-                ),
-              ),
-            );
-          }).toList(),
+              );
+            }).toList(),
+          ),
         ),
       ),
     );
@@ -299,16 +386,13 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
 
   Widget _buildBidCard(BidModel bid) {
     final isWinning = bid.isAccepted;
-    final canSelectWinning = !isWinning && bid.isPending;
+    final isProviderVerified = bid.user?.isVerified == true;
+    final canSelectWinning = !isWinning && bid.isPending && isProviderVerified;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      elevation: 2,
+    return DashboardSurfaceCard(
+      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -319,27 +403,44 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        bid.user?.name ?? 'مورد',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.black,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              bid.user?.name ?? AppStrings.provider(context),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.black,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            isProviderVerified
+                                ? Icons.verified
+                                : Icons.gpp_bad_outlined,
+                            size: 17,
+                            color: isProviderVerified
+                                ? AppColors.success
+                                : AppColors.error,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.calendar_today,
                             size: 14,
                             color: AppColors.gray,
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${bid.durationDays} يوم',
-                            style: TextStyle(
-                              fontSize: 12,
+                            '${bid.durationDays} ${AppStrings.days(context)}',
+                            style: const TextStyle(
+                              fontSize: 11,
                               color: AppColors.gray,
                             ),
                           ),
@@ -348,14 +449,15 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                     ],
                   ),
                 ),
-
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '${bid.financialAmount.toStringAsFixed(0)} ₪',
-                      style: TextStyle(
-                        fontSize: 18,
+                      bid.currency != null
+                          ? '${bid.financialAmount.toStringAsFixed(0)} ${_getCurrencySymbol(bid.currency)}'
+                          : '${bid.financialAmount.toStringAsFixed(0)} شيكل',
+                      style: const TextStyle(
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: AppColors.primary,
                       ),
@@ -363,17 +465,18 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                     const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
+                        horizontal: 10,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: _getBidStatusColor(bid.status).withOpacity(0.1),
+                        color: _getBidStatusColor(bid.status)
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         _getBidStatusText(bid.status),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           color: _getBidStatusColor(bid.status),
                           fontWeight: FontWeight.bold,
                         ),
@@ -383,17 +486,15 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                 ),
               ],
             ),
-
             const SizedBox(height: 16),
-
             if (bid.technicalProposal.isNotEmpty)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'ملخص العرض:',
-                    style: TextStyle(
-                      fontSize: 14,
+                    AppStrings.bidSummary(context),
+                    style: const TextStyle(
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.black,
                     ),
@@ -403,8 +504,8 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                     bid.technicalProposal.length > 100
                         ? '${bid.technicalProposal.substring(0, 100)}...'
                         : bid.technicalProposal,
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: const TextStyle(
+                      fontSize: 12,
                       color: AppColors.gray,
                     ),
                     maxLines: 2,
@@ -412,43 +513,51 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                   ),
                 ],
               ),
-
             const SizedBox(height: 16),
-
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => _navigateToBidDetails(bid.id),
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: AppColors.primary),
+                      side: const BorderSide(color: AppColors.primary),
+                      minimumSize: const Size(0, 42),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text('التفاصيل'),
+                    child: Text(AppStrings.details(context)),
                   ),
                 ),
-
                 const SizedBox(width: 8),
-
-                if (canSelectWinning)
+                if (!isProviderVerified)
+                  const Expanded(
+                    child: Tooltip(
+                      message: 'لا يمكن اختيار فائز من حساب غير موثق',
+                      child: Icon(
+                        Icons.info_outline,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  )
+                else if (canSelectWinning)
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => _selectWinningBid(bid.id),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.success,
                         foregroundColor: AppColors.white,
+                        minimumSize: const Size(0, 42),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.emoji_events, size: 16),
-                          SizedBox(width: 4),
-                          Text('فائز'),
+                          const Icon(Icons.emoji_events, size: 16),
+                          const SizedBox(width: 4),
+                          Text(AppStrings.winner(context)),
                         ],
                       ),
                     ),
@@ -472,11 +581,11 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
   String _getBidStatusText(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return 'قيد المراجعة';
+        return AppStrings.pendingReview(context);
       case 'accepted':
-        return 'مقبول';
+        return AppStrings.accepted(context);
       case 'rejected':
-        return 'مرفوض';
+        return AppStrings.rejected(context);
       default:
         return status;
     }
@@ -493,5 +602,16 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
       default:
         return AppColors.gray;
     }
+  }
+
+  String _getCurrencySymbol(String? currency) {
+    if (currency == null || currency.isEmpty) return 'ILS';
+    if (currency.toLowerCase().contains('دولار') ||
+        currency.toLowerCase().contains('dollar') ||
+        currency.toLowerCase().contains('\$') ||
+        currency.toUpperCase() == 'USD') {
+      return '\$';
+    }
+    return 'ILS';
   }
 }

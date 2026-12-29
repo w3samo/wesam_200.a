@@ -1,6 +1,5 @@
 // lib/shared/widgets/cards/stat_card.dart
 import 'package:flutter/material.dart';
-import 'package:tenders_platform/core/constants/colors.dart';
 
 class StatCard extends StatelessWidget {
   final String title;
@@ -29,7 +28,7 @@ class StatCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: Card(
         elevation: 2,
-        shadowColor: color.withOpacity(0.18),
+        shadowColor: color.withValues(alpha: 0.18),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
@@ -46,15 +45,15 @@ class StatCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.12),
+                      color: color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(icon, size: 26, color: color),
                   ),
                   if (badge != null)
                     Container(
-                      padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.redAccent.shade700,
                         borderRadius: BorderRadius.circular(20),

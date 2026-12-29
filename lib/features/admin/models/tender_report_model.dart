@@ -33,9 +33,12 @@ class TenderReport {
       totalBudget: double.parse((json['total_budget'] ?? 0).toString()),
       averageBudget: double.parse((json['average_budget'] ?? 0).toString()),
       totalBids: json['total_bids'] ?? 0,
-      averageBidsPerTender: double.parse((json['average_bids_per_tender'] ?? 0).toString()),
-      categoryDistribution: List<Map<String, dynamic>>.from(json['category_distribution'] ?? []),
-      monthlyTrend: List<Map<String, dynamic>>.from(json['monthly_trend'] ?? []),
+      averageBidsPerTender:
+          double.parse((json['average_bids_per_tender'] ?? 0).toString()),
+      categoryDistribution:
+          List<Map<String, dynamic>>.from(json['category_distribution'] ?? []),
+      monthlyTrend:
+          List<Map<String, dynamic>>.from(json['monthly_trend'] ?? []),
     );
   }
 }

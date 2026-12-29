@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+// ✅ إضافة هذا السطر مهم جداً
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/api/api_endpoints.dart';
+import '../../../core/utils/download_helper.dart';
 import '../services/admin_service.dart';
 import '../models/provider_model.dart';
 
@@ -14,78 +19,85 @@ class PendingProvidersViewModel extends ChangeNotifier {
   List<ProviderDocument> get documents => _documents;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
-  final Map<int, int> _providerDocumentsCount = {}; // cache لعدد المستندات
 
-// دالة لجلب عدد المستندات لمزود محدد
+  final Map<int, int> _providerDocumentsCount = {};
+
   Future<int> getProviderDocumentsCount(int providerId) async {
-    // إذا كان لدينا القيمة في الكاش، أرجعها
     if (_providerDocumentsCount.containsKey(providerId)) {
       return _providerDocumentsCount[providerId]!;
     }
 
     try {
-      print('📊 جلب عدد مستندات للمزود ID: $providerId');
+      // ✅ تم التصحيح
       final response = await _adminService.getProviderDocuments(providerId);
 
       if (response.success && response.data != null) {
         int count = 0;
 
-        // البحث عن documents_count في الاستجابة
-        if (response.data is Map && (response.data as Map).containsKey('documents_count')) {
+        if (response.data is Map &&
+            (response.data as Map).containsKey('documents_count')) {
           count = (response.data as Map)['documents_count'] as int;
-        }
-        // أو إذا كان data عبارة عن مصفوفة
-        else if (response.data is List) {
+        } else if (response.data is List) {
           count = (response.data as List).length;
         }
 
-        // تخزين في الكاش
         _providerDocumentsCount[providerId] = count;
-        print('✅ عدد مستندات المزود $providerId: $count');
+        // ✅ تم التصحيح
 
         return count;
       }
     } catch (e) {
-      print('❌ خطأ في جلب عدد المستندات: $e');
+      // ✅ تم التصحيح
     }
 
     return 0;
   }
 
-  // تحديث loadPendingProviders لجلب عدد المستندات للجميع
+  String getDocumentsStats() {
+    int sufficient = 0;
+    for (var provider in providers) {
+      final docsCount = getDocumentsCountForProvider(provider.id);
+      if (docsCount >= 2) sufficient++;
+    }
+    return '$sufficient/${providers.length}';
+  }
+
+  String getDocumentUrl(int documentId) {
+    return '${ApiEndpoints.baseUrl}/api/admin/providers/documents/$documentId/download';
+  }
+
   Future<void> loadPendingProviders({bool refresh = false}) async {
     _isLoading = true;
     _errorMessage = null;
 
     if (refresh) {
       _providers.clear();
-      _providerDocumentsCount.clear(); // مسح الكاش
+      _providerDocumentsCount.clear();
     }
 
     notifyListeners();
 
     try {
-      print('🔄 بدء تحميل المزودين بانتظار المراجعة...');
+      // ✅ تم التصحيح
       final response = await _adminService.getPendingProviders();
 
       if (response.success) {
         _providers = response.data ?? [];
-        print('✅ تم تحميل ${_providers.length} مزود بانتظار المراجعة');
+        // ✅ تم التصحيح
 
-        // جلب عدد المستندات لكل مزود
         await _loadAllDocumentsCounts();
 
         if (_providers.isEmpty) {
           _errorMessage = 'لا توجد طلبات مراجعة حالياً';
         }
       } else {
-        _errorMessage = response.message ?? 'فشل في تحميل المزودين';
-        print('❌ $errorMessage');
+        _errorMessage = response.message;
+        // ✅ تم التصحيح
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       _errorMessage = 'خطأ في الاتصال: ${e.toString()}';
-      print('💥 خطأ في loadPendingProviders: $e');
-      print('📄 Stack trace: $stackTrace');
+      // ✅ تم التصحيح
+      // ✅ تم التصحيح
     }
 
     _isLoading = false;
@@ -93,58 +105,57 @@ class PendingProvidersViewModel extends ChangeNotifier {
   }
 
   Future<void> _loadAllDocumentsCounts() async {
-    // جلب عدد المستندات لكل مزود بشكل متوازي
     final futures = _providers.map((provider) async {
-      final count = await getProviderDocumentsCount(provider.id);
-      print('📋 المزود ${provider.businessName} (ID: ${provider.id}): $count مستند');
+      await getProviderDocumentsCount(provider.id);
+      // ✅ تم التصحيح
     }).toList();
 
     await Future.wait(futures);
   }
 
-  // دالة للحصول على عدد مستندات مزود معين
   int getDocumentsCountForProvider(int providerId) {
     return _providerDocumentsCount[providerId] ?? 0;
   }
 
-  Future<void> loadProviderDocuments(int userId) async {  // تغيير المتغير
+  Future<void> loadProviderDocuments(int userId) async {
     _isLoading = true;
     _errorMessage = null;
     _documents.clear();
     notifyListeners();
 
     try {
-      print('🔄 بدء تحميل مستندات المستخدم ID: $userId...');
-      final response = await _adminService.getProviderDocuments(userId);  // تمرير userId
+      // ✅ تم التصحيح
+      final response = await _adminService.getProviderDocuments(userId);
 
       if (response.success) {
         _documents = response.data ?? [];
-        print('✅ تم تحميل ${_documents.length} مستند للمستخدم ID: $userId');
+        // ✅ تم التصحيح
 
         if (_documents.isEmpty) {
           _errorMessage = 'لا توجد مستندات مرفوعة';
         }
       } else {
-        _errorMessage = response.message ?? 'فشل في تحميل المستندات';
-        print('❌ $errorMessage');
+        _errorMessage = response.message;
+        // ✅ تم التصحيح
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       _errorMessage = 'خطأ في الاتصال: ${e.toString()}';
-      print('💥 خطأ في loadProviderDocuments: $e');
-      print('📄 Stack trace: $stackTrace');
+      // ✅ تم التصحيح
+      // ✅ تم التصحيح
     }
 
     _isLoading = false;
     notifyListeners();
   }
+
   Future<bool> approveProvider(int providerId, {String? notes}) async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      print('🔄 بدء اعتماد المزود ID: $providerId...');
+      // ✅ تم التصحيح
       if (notes != null) {
-        print('📝 ملاحظات الاعتماد: $notes');
+        // ✅ تم التصحيح
       }
 
       final response = await _adminService.approveProvider(
@@ -156,29 +167,27 @@ class PendingProvidersViewModel extends ChangeNotifier {
       notifyListeners();
 
       if (response.success) {
-        // إزالة المزود من القائمة
         _providers.removeWhere((provider) => provider.id == providerId);
 
-        print('✅ تم اعتماد المزود ID: $providerId بنجاح');
-        print('📋 رسالة الرد: ${response.message}');
+        // ✅ تم التصحيح
+        // ✅ تم التصحيح
 
-        // إرسال إشعار للمستخدم إذا لزم الأمر
         _showSuccessNotification('تم اعتماد المزود بنجاح');
 
         return true;
       } else {
-        print('❌ فشل اعتماد المزود: ${response.message}');
+        // ✅ تم التصحيح
         _errorMessage = response.message;
         _showErrorNotification('فشل في اعتماد المزود: ${response.message}');
         return false;
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       _isLoading = false;
       _errorMessage = 'خطأ في الاتصال: ${e.toString()}';
       notifyListeners();
 
-      print('💥 خطأ في approveProvider: $e');
-      print('📄 Stack trace: $stackTrace');
+      // ✅ تم التصحيح
+      // ✅ تم التصحيح
       _showErrorNotification('خطأ في الاتصال: $e');
 
       return false;
@@ -190,8 +199,8 @@ class PendingProvidersViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      print('🔄 بدء رفض المزود ID: $providerId...');
-      print('📝 سبب الرفض: $reason');
+      // ✅ تم التصحيح
+      // ✅ تم التصحيح
 
       final response = await _adminService.rejectProvider(
         providerId: providerId,
@@ -202,39 +211,36 @@ class PendingProvidersViewModel extends ChangeNotifier {
       notifyListeners();
 
       if (response.success) {
-        // إزالة المزود من القائمة
         _providers.removeWhere((provider) => provider.id == providerId);
 
-        print('✅ تم رفض المزود ID: $providerId بنجاح');
-        print('📋 رسالة الرد: ${response.message}');
+        // ✅ تم التصحيح
+        // ✅ تم التصحيح
 
         _showSuccessNotification('تم رفض طلب المزود');
         return true;
       } else {
-        print('❌ فشل رفض المزود: ${response.message}');
+        // ✅ تم التصحيح
         _errorMessage = response.message;
         _showErrorNotification('فشل في رفض المزود: ${response.message}');
         return false;
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       _isLoading = false;
       _errorMessage = 'خطأ في الاتصال: ${e.toString()}';
       notifyListeners();
 
-      print('💥 خطأ في rejectProvider: $e');
-      print('📄 Stack trace: $stackTrace');
+      // ✅ تم التصحيح
+      // ✅ تم التصحيح
       _showErrorNotification('خطأ في الاتصال: $e');
 
       return false;
     }
   }
 
-  // دالة مساعدة لإعادة التحميل
   Future<void> refreshData() async {
     await loadPendingProviders(refresh: true);
   }
 
-  // دالة مساعدة للبحث عن مزود معين
   PendingProvider? getProviderById(int providerId) {
     try {
       return _providers.firstWhere((provider) => provider.id == providerId);
@@ -243,38 +249,96 @@ class PendingProvidersViewModel extends ChangeNotifier {
     }
   }
 
-  // دالة مساعدة للحصول على إحصائيات
   Map<String, dynamic> getStats() {
     return {
       'total_pending': _providers.length,
       'has_documents': _providers.any((p) => p.documentCount > 0),
       'new_today': _providers
-          .where((p) => p.createdAt.isAfter(DateTime.now().subtract(const Duration(days: 1))))
+          .where((p) => p.createdAt
+              .isAfter(DateTime.now().subtract(const Duration(days: 1))))
           .length,
     };
   }
 
-  // دوال مساعدة للإشعارات (يمكن استخدامها مع context في الـ UI)
   void _showSuccessNotification(String message) {
-    debugPrint('✅ $message');
-    // يمكن إضافة منطق لإظهار SnackBar هنا إذا كان context متاحاً
+    // ✅ تم التصحيح
   }
 
   void _showErrorNotification(String message) {
-    debugPrint('❌ $message');
-    // يمكن إضافة منطق لإظهار SnackBar هنا إذا كان context متاحاً
+    // ✅ تم التصحيح
   }
 
-  // دالة لمسح الأخطاء
   void clearError() {
     _errorMessage = null;
     notifyListeners();
   }
 
-  // دالة للتأكد من أن البيانات محدثة
   bool isDataStale() {
     if (_providers.isEmpty) return true;
-    // يمكن إضافة منطق للتحقق من تاريخ آخر تحديث
     return false;
+  }
+
+  Future<void> downloadDocument(
+      BuildContext context, ProviderDocument doc) async {
+    try {
+      // ✅ تم التصحيح
+
+      final downloadUrl =
+          '${ApiEndpoints.baseUrl}/api/profile/documents/${doc.id}/download';
+      // ✅ تم التصحيح
+
+      await DownloadHelper.downloadFile(
+        url: downloadUrl,
+        fileName: doc.fileName,
+        context: context,
+      );
+
+      notifyListeners();
+    } catch (e) {
+      // ✅ تم التصحيح
+      // ✅ تم التصحيح
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل تحميل الملف: ${e.toString()}'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<String> getDocumentDownloadUrl(int documentId) async {
+    return '${ApiEndpoints.baseUrl}/api/profile/documents/$documentId/download';
+  }
+
+  Future<void> viewDocument(BuildContext context, ProviderDocument doc) async {
+    try {
+      final adminService = context.read<AdminService>();
+      final viewUrl = await adminService.getDocumentViewUrl(doc.id);
+
+      // ✅ تم التصحيح
+
+      if (await canLaunchUrl(Uri.parse(viewUrl))) {
+        await launchUrl(
+          Uri.parse(viewUrl),
+          mode: LaunchMode.inAppBrowserView,
+        );
+      } else {
+        throw 'لا يمكن فتح الرابط';
+      }
+    } catch (e) {
+      // ✅ تم التصحيح
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل عرض الملف: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 }

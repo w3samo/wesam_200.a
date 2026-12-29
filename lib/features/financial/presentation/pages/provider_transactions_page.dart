@@ -1,18 +1,20 @@
-// provider_transactions_page.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
 import 'package:tenders_platform/core/services/financial_service.dart';
 import 'package:tenders_platform/features/financial/presentation/pages/transaction_details_page.dart';
 import 'package:tenders_platform/shared/models/financial_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 
 class ProviderTransactionsPage extends StatefulWidget {
   const ProviderTransactionsPage({super.key});
 
   @override
-  State<ProviderTransactionsPage> createState() => _ProviderTransactionsPageState();
+  State<ProviderTransactionsPage> createState() =>
+      _ProviderTransactionsPageState();
 }
 
 class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
@@ -27,13 +29,13 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
   int _currentPage = 1;
   final int _perPage = 20;
 
-  // Filters - للعرض في واجهة المستخدم
+  // Filters - ظ„ظ„ط¹ط±ط¶ ظپظٹ ظˆط§ط¬ظ‡ط© ط§ظ„ظ…ط³طھط®ط¯ظ…
   String _selectedType = 'all';
   String _selectedStatus = 'all';
   DateTime? _fromDate;
   DateTime? _toDate;
 
-  // Active filters - الفلاتر النشطة المطبقة
+  // Active filters - ط§ظ„ظپظ„ط§طھط± ط§ظ„ظ†ط´ط·ط© ط§ظ„ظ…ط·ط¨ظ‚ط©
   String _currentFilterType = 'all';
   String _currentFilterStatus = 'all';
   DateTime? _currentFromDate;
@@ -61,10 +63,11 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
   Map<String, dynamic> _convertFiltersForApi() {
     Map<String, dynamic> filters = {};
 
-    // تحويل النوع للـ API
+    // طھط­ظˆظٹظ„ ط§ظ„ظ†ظˆط¹ ظ„ظ„ظ€ API
     if (_currentFilterType != 'all') {
       if (_currentFilterType == 'income') {
-        filters['type'] = 'payment'; // تحويل income إلى payment للـ API
+        filters['type'] =
+            'payment'; // طھط­ظˆظٹظ„ income ط¥ظ„ظ‰ payment ظ„ظ„ظ€ API
       } else if (_currentFilterType == 'withdrawal') {
         filters['type'] = 'withdrawal';
       } else if (_currentFilterType == 'commission') {
@@ -72,12 +75,12 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
       }
     }
 
-    // تحويل الحالة للـ API
+    // طھط­ظˆظٹظ„ ط§ظ„ط­ط§ظ„ط© ظ„ظ„ظ€ API
     if (_currentFilterStatus != 'all') {
       filters['status'] = _currentFilterStatus;
     }
 
-    // التاريخ
+    // ط§ظ„طھط§ط±ظٹط®
     if (_currentFromDate != null) {
       filters['from_date'] = DateFormat('yyyy-MM-dd').format(_currentFromDate!);
     }
@@ -89,7 +92,8 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
     return filters;
   }
 
-  Future<void> _loadTransactions({bool reset = false, bool applyFilters = false}) async {
+  Future<void> _loadTransactions(
+      {bool reset = false, bool applyFilters = false}) async {
     if (applyFilters) {
       setState(() {
         _currentFilterType = _selectedType;
@@ -113,15 +117,6 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
     try {
       final apiFilters = _convertFiltersForApi();
 
-      print('🔍 جلب المعاملات مع الفلاتر:');
-      print('  - نوع (واجهة): $_currentFilterType');
-      print('  - حالة (واجهة): $_currentFilterStatus');
-      print('  - نوع (API): ${apiFilters['type']}');
-      print('  - حالة (API): ${apiFilters['status']}');
-      print('  - من: $_currentFromDate');
-      print('  - إلى: $_currentToDate');
-      print('  - صفحة: $_currentPage');
-
       final transactions = await _financialService.getTransactionsUniversal(
         page: _currentPage,
         perPage: _perPage,
@@ -131,12 +126,10 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
         toDate: _currentToDate,
       );
 
-      print('✅ تم استلام ${transactions.length} معاملة');
       if (transactions.isNotEmpty) {
-        print('📄 عينة من النتائج:');
-        for (var i = 0; i < (transactions.length > 3 ? 3 : transactions.length); i++) {
-          print('  ${transactions[i].description} - ${transactions[i].type} - ${transactions[i].status}');
-        }
+        for (var i = 0;
+            i < (transactions.length > 3 ? 3 : transactions.length);
+            i++) {}
       }
 
       setState(() {
@@ -153,7 +146,6 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
         _hasError = false;
       });
     } catch (e) {
-      print('❌ خطأ في تحميل المعاملات: $e');
       setState(() {
         _hasError = true;
         _isLoading = false;
@@ -161,40 +153,43 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
     }
   }
 
-  List<FinancialTransaction> _applyAllFilters(List<FinancialTransaction> transactions) {
+  List<FinancialTransaction> _applyAllFilters(
+      List<FinancialTransaction> transactions) {
     List<FinancialTransaction> result = List.from(transactions);
 
-    // تطبيق فلاتر النوع (باستخدام القيمة المحولة في الموديل)
+    // طھط·ط¨ظٹظ‚ ظپظ„ط§طھط± ط§ظ„ظ†ظˆط¹ (ط¨ط§ط³طھط®ط¯ط§ظ… ط§ظ„ظ‚ظٹظ…ط© ط§ظ„ظ…ط­ظˆظ„ط© ظپظٹ ط§ظ„ظ…ظˆط¯ظٹظ„)
     if (_currentFilterType != 'all') {
       if (_currentFilterType == 'income') {
-        // البيانات تحتوي على 'income' بعد التحويل في الموديل
+        // ط§ظ„ط¨ظٹط§ظ†ط§طھ طھط­طھظˆظٹ ط¹ظ„ظ‰ 'income' ط¨ط¹ط¯ ط§ظ„طھط­ظˆظٹظ„ ظپظٹ ط§ظ„ظ…ظˆط¯ظٹظ„
         result = result.where((t) => t.type == 'income').toList();
       } else {
         result = result.where((t) => t.type == _currentFilterType).toList();
       }
     }
 
-    // تطبيق فلاتر الحالة
+    // طھط·ط¨ظٹظ‚ ظپظ„ط§طھط± ط§ظ„ط­ط§ظ„ط©
     if (_currentFilterStatus != 'all') {
       result = result.where((t) => t.status == _currentFilterStatus).toList();
     }
 
-    // تطبيق فلاتر التاريخ - التحقق من null أولاً
+    // طھط·ط¨ظٹظ‚ ظپظ„ط§طھط± ط§ظ„طھط§ط±ظٹط® - ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† null ط£ظˆظ„ط§ظ‹
     if (_currentFromDate != null) {
-      final fromDate = _currentFromDate!; // تحويل لـ non-null
-      result = result.where((t) =>
-          t.createdAt.isAfter(fromDate.subtract(const Duration(days: 1)))
-      ).toList();
+      final fromDate = _currentFromDate!; // طھط­ظˆظٹظ„ ظ„ظ€ non-null
+      result = result
+          .where((t) =>
+              t.createdAt.isAfter(fromDate.subtract(const Duration(days: 1))))
+          .toList();
     }
 
     if (_currentToDate != null) {
-      final toDate = _currentToDate!; // تحويل لـ non-null
-      result = result.where((t) =>
-          t.createdAt.isBefore(toDate.add(const Duration(days: 1)))
-      ).toList();
+      final toDate = _currentToDate!; // طھط­ظˆظٹظ„ ظ„ظ€ non-null
+      result = result
+          .where(
+              (t) => t.createdAt.isBefore(toDate.add(const Duration(days: 1))))
+          .toList();
     }
 
-    // تطبيق البحث
+    // طھط·ط¨ظٹظ‚ ط§ظ„ط¨ط­ط«
     if (_searchController.text.isNotEmpty) {
       final query = _searchController.text.toLowerCase();
       result = result.where((transaction) {
@@ -202,15 +197,16 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
             transaction.id.toString().contains(query) ||
             transaction.formattedAmount.toLowerCase().contains(query) ||
             transaction.tenderTitle?.toLowerCase().contains(query) == true ||
-            transaction.transactionNumber?.toLowerCase().contains(query) == true ||
+            transaction.transactionNumber?.toLowerCase().contains(query) ==
+                true ||
             transaction.recipientName?.toLowerCase().contains(query) == true ||
             transaction.senderName?.toLowerCase().contains(query) == true;
       }).toList();
     }
 
-    print('🎯 بعد تطبيق الفلاتر محلياً: ${result.length} من أصل ${transactions.length} معاملة');
     return result;
   }
+
   void _onSearchChanged() {
     if (!_isLoading) {
       setState(() {
@@ -220,7 +216,10 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
   }
 
   void _scrollListener() {
-    if (_scrollController.position.pixels == _scrollController.position.maxScrollExtent) {
+    if (!_scrollController.hasClients) return;
+
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 120) {
       if (_hasMore && !_isLoading) {
         setState(() {
           _currentPage++;
@@ -270,9 +269,9 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'تصفية المعاملات',
-                    style: TextStyle(
+                  Text(
+                    AppStrings.filterTransactions(context), // âœ…
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -283,33 +282,35 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'نوع المعاملة',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        AppStrings.transactionType(context), // âœ…
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 10,
                         children: [
                           _buildFilterChip(
-                            label: 'الكل',
+                            label: AppStrings.all(context), // âœ…
                             selected: tempType == 'all',
                             onTap: () => setState(() => tempType = 'all'),
                           ),
                           _buildFilterChip(
-                            label: 'دخل',
+                            label: AppStrings.income(context), // âœ…
                             selected: tempType == 'income',
                             onTap: () => setState(() => tempType = 'income'),
                           ),
                           _buildFilterChip(
-                            label: 'سحب',
+                            label: AppStrings.withdrawal(context), // âœ…
                             selected: tempType == 'withdrawal',
-                            onTap: () => setState(() => tempType = 'withdrawal'),
+                            onTap: () =>
+                                setState(() => tempType = 'withdrawal'),
                           ),
                           _buildFilterChip(
-                            label: 'عمولة',
+                            label: AppStrings.commission(context), // âœ…
                             selected: tempType == 'commission',
-                            onTap: () => setState(() => tempType = 'commission'),
+                            onTap: () =>
+                                setState(() => tempType = 'commission'),
                           ),
                         ],
                       ),
@@ -322,38 +323,40 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'الحالة',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        AppStrings.status(context), // âœ…
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 10,
                         children: [
                           _buildFilterChip(
-                            label: 'الكل',
+                            label: AppStrings.all(context), // âœ…
                             selected: tempStatus == 'all',
                             onTap: () => setState(() => tempStatus = 'all'),
                           ),
                           _buildFilterChip(
-                            label: 'معلقة',
+                            label: AppStrings.pending(context), // âœ…
                             selected: tempStatus == 'pending',
                             onTap: () => setState(() => tempStatus = 'pending'),
                           ),
                           _buildFilterChip(
-                            label: 'مكتملة',
+                            label: AppStrings.completed(context), // âœ…
                             selected: tempStatus == 'completed',
-                            onTap: () => setState(() => tempStatus = 'completed'),
+                            onTap: () =>
+                                setState(() => tempStatus = 'completed'),
                           ),
                           _buildFilterChip(
-                            label: 'فشلت',
+                            label: AppStrings.failed(context), // âœ…
                             selected: tempStatus == 'failed',
                             onTap: () => setState(() => tempStatus = 'failed'),
                           ),
                           _buildFilterChip(
-                            label: 'ملغاة',
+                            label: AppStrings.cancelled(context), // âœ…
                             selected: tempStatus == 'cancelled',
-                            onTap: () => setState(() => tempStatus = 'cancelled'),
+                            onTap: () =>
+                                setState(() => tempStatus = 'cancelled'),
                           ),
                         ],
                       ),
@@ -366,9 +369,9 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'نطاق التاريخ',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        AppStrings.dateRange(context), // âœ…
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -389,7 +392,8 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                               child: Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: AppColors.lightGray),
+                                  border:
+                                      Border.all(color: AppColors.lightGray),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
@@ -398,8 +402,9 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                                     const SizedBox(width: 8),
                                     Text(
                                       tempFromDate != null
-                                          ? DateFormat('yyyy-MM-dd').format(tempFromDate!)
-                                          : 'من تاريخ',
+                                          ? DateFormat('yyyy-MM-dd')
+                                              .format(tempFromDate!)
+                                          : AppStrings.fromDate(context), // âœ…
                                     ),
                                   ],
                                 ),
@@ -423,7 +428,8 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                               child: Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: AppColors.lightGray),
+                                  border:
+                                      Border.all(color: AppColors.lightGray),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
@@ -432,8 +438,9 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                                     const SizedBox(width: 8),
                                     Text(
                                       tempToDate != null
-                                          ? DateFormat('yyyy-MM-dd').format(tempToDate!)
-                                          : 'إلى تاريخ',
+                                          ? DateFormat('yyyy-MM-dd')
+                                              .format(tempToDate!)
+                                          : AppStrings.toDate(context), // âœ…
                                     ),
                                   ],
                                 ),
@@ -442,12 +449,14 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                           ),
                         ],
                       ),
-                      if (tempFromDate != null && tempToDate != null && tempFromDate!.isAfter(tempToDate!))
+                      if (tempFromDate != null &&
+                          tempToDate != null &&
+                          tempFromDate!.isAfter(tempToDate!))
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
-                            '⚠️ تاريخ البداية بعد تاريخ النهاية',
-                            style: TextStyle(
+                            AppStrings.dateRangeError(context), // âœ…
+                            style: const TextStyle(
                               color: AppColors.error,
                               fontSize: 12,
                             ),
@@ -470,7 +479,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                               tempToDate = null;
                             });
                           },
-                          child: const Text('إعادة التعيين'),
+                          child: Text(AppStrings.reset(context)), // âœ…
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -486,7 +495,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                             });
                             _loadTransactions(reset: true, applyFilters: true);
                           },
-                          child: const Text('تطبيق التصفية'),
+                          child: Text(AppStrings.applyFilter(context)), // âœ…
                         ),
                       ),
                     ],
@@ -524,20 +533,29 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
 
   String _getTypeLabel(String type) {
     switch (type) {
-      case 'income': return 'دخل';
-      case 'withdrawal': return 'سحب';
-      case 'commission': return 'عمولة';
-      default: return 'الكل';
+      case 'income':
+        return AppStrings.income(context);
+      case 'withdrawal':
+        return AppStrings.withdrawal(context);
+      case 'commission':
+        return AppStrings.commission(context);
+      default:
+        return AppStrings.all(context);
     }
   }
 
   String _getStatusLabel(String status) {
     switch (status) {
-      case 'pending': return 'معلقة';
-      case 'completed': return 'مكتملة';
-      case 'failed': return 'فشلت';
-      case 'cancelled': return 'ملغاة';
-      default: return 'الكل';
+      case 'pending':
+        return AppStrings.pending(context);
+      case 'completed':
+        return AppStrings.completed(context);
+      case 'failed':
+        return AppStrings.failed(context);
+      case 'cancelled':
+        return AppStrings.cancelled(context);
+      default:
+        return AppStrings.all(context);
     }
   }
 
@@ -546,21 +564,30 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'جميع المعاملات',
+        title: AppStrings.allTransactions(context), // âœ…
         actions: [
           IconButton(
             icon: const Icon(Icons.filter_alt),
             onPressed: _showFilterDialog,
-            tooltip: 'تصفية',
+            tooltip: AppStrings.filter(context), // âœ…
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _refreshData,
-            tooltip: 'تحديث',
+            tooltip: AppStrings.refresh(context), // âœ…
           ),
         ],
       ),
-      body: _buildBody(),
+      body: DashboardPageBackground(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1080),
+              child: _buildBody(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -576,153 +603,168 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
     return RefreshIndicator(
       onRefresh: _refreshData,
       color: AppColors.primary,
-      child: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'ابحث في المعاملات...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.lightGray),
-                ),
-                filled: true,
-                fillColor: AppColors.white,
-              ),
-            ),
-          ),
-
-          // Active Filters
-          if (_filtersApplied || _searchController.text.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.filter_alt, size: 16, color: AppColors.primary),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'الفلاتر النشطة:',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Column(
+              children: [
+                // Search Bar
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: AppStrings.searchTransactions(context), // âœ…
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide:
+                            const BorderSide(color: AppColors.lightGray),
                       ),
-                      const Spacer(),
-                      InkWell(
-                        onTap: _clearAllFilters,
-                        child: Row(
+                      filled: true,
+                      fillColor: AppColors.white,
+                    ),
+                  ),
+                ),
+
+                // Active Filters
+                if (_filtersApplied || _searchController.text.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Column(
+                      children: [
+                        Row(
                           children: [
-                            Icon(Icons.clear, size: 16, color: AppColors.error),
-                            const SizedBox(width: 4),
-                            const Text(
-                              'مسح الكل',
-                              style: TextStyle(
-                                color: Colors.red,
-                                fontSize: 12,
+                            const Icon(Icons.filter_alt,
+                                size: 16, color: AppColors.primary),
+                            const SizedBox(width: 8),
+                            Text(
+                              AppStrings.activeFilters(context), // âœ…
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const Spacer(),
+                            InkWell(
+                              onTap: _clearAllFilters,
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.clear,
+                                      size: 16, color: AppColors.error),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    AppStrings.clearAll(context), // âœ…
+                                    style: const TextStyle(
+                                      color: Colors.red,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (_currentFilterType != 'all')
+                              Chip(
+                                label: Text(
+                                    '${AppStrings.type(context)}: ${_getTypeLabel(_currentFilterType)}'), // âœ…
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () {
+                                  setState(() {
+                                    _currentFilterType = 'all';
+                                    _selectedType = 'all';
+                                  });
+                                  _loadTransactions(reset: true);
+                                },
+                              ),
+                            if (_currentFilterStatus != 'all')
+                              Chip(
+                                label: Text(
+                                    '${AppStrings.status(context)}: ${_getStatusLabel(_currentFilterStatus)}'), // âœ…
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () {
+                                  setState(() {
+                                    _currentFilterStatus = 'all';
+                                    _selectedStatus = 'all';
+                                  });
+                                  _loadTransactions(reset: true);
+                                },
+                              ),
+                            if (_currentFromDate != null)
+                              Chip(
+                                label: Text(
+                                    '${AppStrings.from(context)}: ${DateFormat('yyyy-MM-dd').format(_currentFromDate!)}'), // âœ…
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () {
+                                  setState(() {
+                                    _currentFromDate = null;
+                                    _fromDate = null;
+                                  });
+                                  _loadTransactions(reset: true);
+                                },
+                              ),
+                            if (_currentToDate != null)
+                              Chip(
+                                label: Text(
+                                    '${AppStrings.to(context)}: ${DateFormat('yyyy-MM-dd').format(_currentToDate!)}'), // âœ…
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () {
+                                  setState(() {
+                                    _currentToDate = null;
+                                    _toDate = null;
+                                  });
+                                  _loadTransactions(reset: true);
+                                },
+                              ),
+                            if (_searchController.text.isNotEmpty)
+                              Chip(
+                                label: Text(
+                                    '${AppStrings.search(context)}: ${_searchController.text}'), // âœ…
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () {
+                                  setState(() {
+                                    _searchController.clear();
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // Statistics
+                if (_transactions.isNotEmpty) _buildStats(),
+
+                // Transactions List
+                _filteredTransactions.isEmpty
+                    ? _buildEmptyState()
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _filteredTransactions.length,
+                        itemBuilder: (context, index) {
+                          final transaction = _filteredTransactions[index];
+                          return _buildTransactionCard(transaction);
+                        },
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (_currentFilterType != 'all')
-                        Chip(
-                          label: Text('نوع: ${_getTypeLabel(_currentFilterType)}'),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: () {
-                            setState(() {
-                              _currentFilterType = 'all';
-                              _selectedType = 'all';
-                            });
-                            _loadTransactions(reset: true);
-                          },
-                        ),
-                      if (_currentFilterStatus != 'all')
-                        Chip(
-                          label: Text('حالة: ${_getStatusLabel(_currentFilterStatus)}'),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: () {
-                            setState(() {
-                              _currentFilterStatus = 'all';
-                              _selectedStatus = 'all';
-                            });
-                            _loadTransactions(reset: true);
-                          },
-                        ),
-                      if (_currentFromDate != null)
-                        Chip(
-                          label: Text('من: ${DateFormat('yyyy-MM-dd').format(_currentFromDate!)}'),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: () {
-                            setState(() {
-                              _currentFromDate = null;
-                              _fromDate = null;
-                            });
-                            _loadTransactions(reset: true);
-                          },
-                        ),
-                      if (_currentToDate != null)
-                        Chip(
-                          label: Text('إلى: ${DateFormat('yyyy-MM-dd').format(_currentToDate!)}'),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: () {
-                            setState(() {
-                              _currentToDate = null;
-                              _toDate = null;
-                            });
-                            _loadTransactions(reset: true);
-                          },
-                        ),
-                      if (_searchController.text.isNotEmpty)
-                        Chip(
-                          label: Text('بحث: ${_searchController.text}'),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: () {
-                            setState(() {
-                              _searchController.clear();
-                            });
-                          },
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-          // Statistics
-          if (_transactions.isNotEmpty)
-            _buildStats(),
-
-          // Transactions List
-          Expanded(
-            child: _filteredTransactions.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _filteredTransactions.length + (_hasMore ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == _filteredTransactions.length) {
-                  return _buildLoadingMore();
-                }
-                final transaction = _filteredTransactions[index];
-                return _buildTransactionCard(transaction);
-              },
+                if (_filteredTransactions.isNotEmpty && _hasMore)
+                  _buildLoadingMore(),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -735,8 +777,8 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
           const CircularProgressIndicator(),
           const SizedBox(height: 20),
           Text(
-            'جاري تحميل المعاملات...',
-            style: TextStyle(
+            AppStrings.loadingTransactions(context), // âœ…
+            style: const TextStyle(
               color: AppColors.gray,
               fontSize: 16,
             ),
@@ -753,24 +795,24 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
+            const Icon(
               Icons.error_outline,
               size: 80,
               color: AppColors.error,
             ),
             const SizedBox(height: 20),
-            const Text(
-              'عذراً، حدث خطأ',
-              style: TextStyle(
+            Text(
+              AppStrings.errorOccurred(context), // âœ…
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'تعذر تحميل المعاملات',
+            Text(
+              AppStrings.loadDataFailed(context), // âœ…
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 16,
                 height: 1.5,
               ),
@@ -779,7 +821,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
             ElevatedButton.icon(
               onPressed: _refreshData,
               icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
+              label: Text(AppStrings.retry(context)), // âœ…
             ),
           ],
         ),
@@ -797,12 +839,12 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
             Icon(
               Icons.account_balance_wallet_outlined,
               size: 80,
-              color: AppColors.gray.withOpacity(0.5),
+              color: AppColors.gray.withValues(alpha: 0.5),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'لا توجد معاملات',
-              style: TextStyle(
+            Text(
+              AppStrings.noTransactions(context), // âœ…
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -810,14 +852,14 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
             const SizedBox(height: 10),
             Text(
               _currentFilterType != 'all' ||
-                  _currentFilterStatus != 'all' ||
-                  _currentFromDate != null ||
-                  _currentToDate != null ||
-                  _searchController.text.isNotEmpty
-                  ? 'لم يتم العثور على معاملات تطابق الفلتر المحدد'
-                  : 'ستظهر معاملاتك المالية هنا بعد إتمام المناقصات',
+                      _currentFilterStatus != 'all' ||
+                      _currentFromDate != null ||
+                      _currentToDate != null ||
+                      _searchController.text.isNotEmpty
+                  ? AppStrings.noTransactionsMatchFilter(context) // âœ…
+                  : AppStrings.transactionsWillAppearHere(context), // âœ…
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppColors.gray,
                 fontSize: 14,
               ),
@@ -830,7 +872,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                 _searchController.text.isNotEmpty)
               ElevatedButton(
                 onPressed: _clearAllFilters,
-                child: const Text('إلغاء الفلاتر'),
+                child: Text(AppStrings.clearFilters(context)), // âœ…
               ),
           ],
         ),
@@ -851,77 +893,131 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
         .where((t) => t.type == 'commission' || t.platformFeeProvider != null)
         .fold(0.0, (sum, t) => sum + (t.platformFeeProvider ?? 0));
 
-    final pendingCount = _transactions
-        .where((t) => t.status == 'pending')
-        .length;
+    final pendingCount =
+        _transactions.where((t) => t.status == 'pending').length;
 
+    final stats = [
+      (
+        AppStrings.totalIncome(context),
+        '${totalIncome.toStringAsFixed(0)} شيكل',
+        Icons.trending_up,
+        AppColors.success
+      ),
+      (
+        AppStrings.totalWithdrawals(context),
+        '${totalWithdrawals.toStringAsFixed(0)} شيكل',
+        Icons.trending_down,
+        AppColors.error
+      ),
+      (
+        AppStrings.totalCommission(context),
+        '${totalCommission.toStringAsFixed(0)} شيكل',
+        Icons.percent,
+        AppColors.warning
+      ),
+      (
+        AppStrings.pendingCount(context),
+        pendingCount.toString(),
+        Icons.pending,
+        const Color(0xFFFFA726)
+      ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: DashboardSurfaceCard(
+        padding: const EdgeInsets.all(12),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final crossAxisCount = width >= 900 ? 4 : 2;
+            final ratio = width >= 900 ? 2.1 : 2.0;
+
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: stats.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: ratio,
+              ),
+              itemBuilder: (context, index) {
+                final stat = stats[index];
+                return _buildStatItem(stat.$1, stat.$2, stat.$3, stat.$4);
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatItem(
+      String label, String value, IconData icon, Color color) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: color.withValues(alpha: 0.16)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildStatItem('إجمالي الدخل', '${totalIncome.toStringAsFixed(0)} ₪', Icons.trending_up, AppColors.success),
-          _buildStatItem('إجمالي السحوبات', '${totalWithdrawals.toStringAsFixed(0)} ₪', Icons.trending_down, AppColors.error),
-          _buildStatItem('العمولة', '${totalCommission.toStringAsFixed(0)} ₪', Icons.percent, AppColors.warning),
-          _buildStatItem('معلقة', pendingCount.toString(), Icons.pending, const Color(0xFFFFA726)),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.gray,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildStatItem(String label, String value, IconData icon, Color color) {
-    return Column(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.gray,
-          ),
-        ),
-      ],
-    );
-  }
   Widget _buildTransactionCard(FinancialTransaction transaction) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    return DashboardSurfaceCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.zero,
       child: InkWell(
+        borderRadius: BorderRadius.circular(20),
         onTap: () {
-          print('👉 الضغط على معاملة #${transaction.id}');
-
           try {
             context.push('/provider/financial/transactions/${transaction.id}');
           } catch (e) {
-            print('⚠️ خطأ في GoRouter: $e');
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (context) => TransactionDetailsPage(
@@ -932,37 +1028,38 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
           }
         },
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(11),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // الأيقونة
+              // ط§ظ„ط£ظٹظ‚ظˆظ†ط©
               Container(
-                width: 40,
-                height: 40,
+                width: 36,
+                height: 36,
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(
-                  color: transaction.statusColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: transaction.statusColor.withOpacity(0.3)),
+                  color: transaction.statusColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                      color: transaction.statusColor.withValues(alpha: 0.3)),
                 ),
                 child: Icon(
                   transaction.type == 'withdrawal'
                       ? Icons.arrow_upward
                       : (transaction.type == 'commission'
-                      ? Icons.percent
-                      : Icons.arrow_downward),
+                          ? Icons.percent
+                          : Icons.arrow_downward),
                   color: transaction.statusColor,
                   size: 18,
                 ),
               ),
 
-              // المحتوى الرئيسي
+              // ط§ظ„ظ…ط­طھظˆظ‰ ط§ظ„ط±ط¦ظٹط³ظٹ
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // السطر الأول: الوصف والرقم المرجعي
+                    // ط§ظ„ط³ط·ط± ط§ظ„ط£ظˆظ„: ط§ظ„ظˆطµظپ ظˆط§ظ„ط±ظ‚ظ… ط§ظ„ظ…ط±ط¬ط¹ظٹ
                     Row(
                       children: [
                         Expanded(
@@ -970,22 +1067,21 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                             transaction.description,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (transaction.transactionNumber != null && transaction.transactionNumber!.isNotEmpty)
+                        if (transaction.transactionNumber != null &&
+                            transaction.transactionNumber!.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(left: 8),
                             child: Text(
-                              '#${transaction.transactionNumber!.length > 4
-                                  ? transaction.transactionNumber!.substring(transaction.transactionNumber!.length - 4)
-                                  : transaction.transactionNumber}',
+                              '#${transaction.transactionNumber!.length > 4 ? transaction.transactionNumber!.substring(transaction.transactionNumber!.length - 4) : transaction.transactionNumber}',
                               style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.gray.withOpacity(0.8),
+                                fontSize: 10,
+                                color: AppColors.gray.withValues(alpha: 0.8),
                                 fontFamily: 'monospace',
                               ),
                             ),
@@ -993,30 +1089,36 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                       ],
                     ),
 
-                    // السطر الثاني: تاريخ وحالة
+                    // ط§ظ„ط³ط·ط± ط§ظ„ط«ط§ظ†ظٹ: طھط§ط±ظٹط® ظˆط­ط§ظ„ط©
                     Row(
                       children: [
-                        Icon(Icons.calendar_today, size: 12, color: AppColors.gray),
+                        const Icon(Icons.calendar_today,
+                            size: 12, color: AppColors.gray),
                         const SizedBox(width: 4),
                         Text(
-                          DateFormat('dd/MM').format(transaction.createdAt), // صيغة مختصرة
-                          style: TextStyle(fontSize: 11, color: AppColors.gray),
+                          DateFormat('dd/MM').format(
+                              transaction.createdAt), // طµظٹط؛ط© ظ…ط®طھطµط±ط©
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.gray),
                         ),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: transaction.statusColor.withOpacity(0.1),
+                            color:
+                                transaction.statusColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: transaction.statusColor.withOpacity(0.2),
+                              color: transaction.statusColor
+                                  .withValues(alpha: 0.2),
                               width: 0.5,
                             ),
                           ),
                           child: Text(
                             transaction.arabicStatus,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 9,
                               color: transaction.statusColor,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1025,14 +1127,15 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                       ],
                     ),
 
-                    // السطر الثالث: المناقصة (إذا وجدت)
-                    if (transaction.tenderTitle != null && transaction.tenderTitle!.isNotEmpty)
+                    // ط§ظ„ط³ط·ط± ط§ظ„ط«ط§ظ„ط«: ط§ظ„ظ…ظ†ط§ظ‚طµط© (ط¥ط°ط§ ظˆط¬ط¯طھ)
+                    if (transaction.tenderTitle != null &&
+                        transaction.tenderTitle!.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           transaction.tenderTitle!,
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: const TextStyle(
+                            fontSize: 10,
                             color: AppColors.gray,
                           ),
                           maxLines: 1,
@@ -1040,32 +1143,34 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                         ),
                       ),
 
-                    // السطر الرابع: العمولة والمرجع البنكي
+                    // ط§ظ„ط³ط·ط± ط§ظ„ط±ط§ط¨ط¹: ط§ظ„ط¹ظ…ظˆظ„ط© ظˆط§ظ„ظ…ط±ط¬ط¹ ط§ظ„ط¨ظ†ظƒظٹ
                     Row(
                       children: [
-                        if (transaction.platformFeeProvider != null && transaction.platformFeeProvider! > 0)
+                        if (transaction.platformFeeProvider != null &&
+                            transaction.platformFeeProvider! > 0)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.percent, size: 10, color: AppColors.warning),
+                              const Icon(Icons.percent,
+                                  size: 10, color: AppColors.warning),
                               const SizedBox(width: 2),
                               Text(
-                                '${transaction.platformFeeProvider!.toStringAsFixed(0)} ₪',
-                                style: TextStyle(
-                                  fontSize: 10,
+                                '${transaction.platformFeeProvider!.toStringAsFixed(0)} شيكل',
+                                style: const TextStyle(
+                                  fontSize: 9,
                                   color: AppColors.gray,
                                 ),
                               ),
                               const SizedBox(width: 8),
                             ],
                           ),
-
-                        if (transaction.bankReference != null && transaction.bankReference!.isNotEmpty)
+                        if (transaction.bankReference != null &&
+                            transaction.bankReference!.isNotEmpty)
                           Expanded(
                             child: Text(
                               transaction.bankReference!,
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: const TextStyle(
+                                fontSize: 9,
                                 color: AppColors.gray,
                               ),
                               maxLines: 1,
@@ -1078,7 +1183,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                 ),
               ),
 
-              // المبلغ
+              // ط§ظ„ظ…ط¨ظ„ط؛
               Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Column(
@@ -1087,19 +1192,21 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                     Text(
                       transaction.formattedAmount,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: transaction.isIncome ? AppColors.success : AppColors.error,
+                        color: transaction.isIncome
+                            ? AppColors.success
+                            : AppColors.error,
                       ),
                     ),
-
-                    if (transaction.netAmount != null && transaction.netAmount! < transaction.amount)
+                    if (transaction.netAmount != null &&
+                        transaction.netAmount! < transaction.amount)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          '${transaction.netAmount!.toStringAsFixed(0)} ₪',
-                          style: TextStyle(
-                            fontSize: 11,
+                          '${transaction.netAmount!.toStringAsFixed(0)} شيكل',
+                          style: const TextStyle(
+                            fontSize: 10,
                             color: AppColors.gray,
                           ),
                         ),
@@ -1113,6 +1220,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
       ),
     );
   }
+
   Widget _buildLoadingMore() {
     return const Padding(
       padding: EdgeInsets.all(16),

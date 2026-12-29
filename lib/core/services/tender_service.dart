@@ -1,13 +1,21 @@
-// lib/core/services/tender_service.dart
+import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:tenders_platform/core/api/api_client.dart';
 import 'package:tenders_platform/core/api/api_endpoints.dart';
 import 'package:tenders_platform/shared/models/tender_model.dart';
 import 'package:tenders_platform/shared/models/bid_model.dart';
+import '../constants/app_constants.dart';
+import 'bid_service.dart';
+import 'package:http_parser/http_parser.dart';
+import 'dart:typed_data' as typed_data;
+import 'package:flutter/foundation.dart';
 
 class TenderService {
   final ApiClient _apiClient = ApiClient();
 
+  // ----------------- جلب كل المناقصات -----------------
   Future<List<TenderModel>> getAllTenders({
     int? categoryId,
     String? location,
@@ -17,389 +25,693 @@ class TenderService {
     int page = 1,
     int perPage = 10,
   }) async {
-    try {
-      print('🔍 جلب المناقصات - الصفحة: $page');
+    final query = {
+      'page': page,
+      'per_page': perPage,
+      if (categoryId != null) 'category_id': categoryId,
+      if (location != null && location.isNotEmpty) 'location': location,
+      if (minBudget != null) 'min_budget': minBudget,
+      if (maxBudget != null) 'max_budget': maxBudget,
+      if (status != null && status.isNotEmpty) 'status': status,
+    };
 
-      final Map<String, dynamic> query = {
-        'page': page,
-        'per_page': perPage,
-      };
-
-      if (categoryId != null) query['category_id'] = categoryId;
-      if (location != null && location.isNotEmpty) query['location'] = location;
-      if (minBudget != null) query['min_budget'] = minBudget;
-      if (maxBudget != null) query['max_budget'] = maxBudget;
-      if (status != null && status.isNotEmpty) query['status'] = status;
-
-      final response = await _apiClient.get(
-        ApiEndpoints.tenders,
-        queryParameters: query,
-      );
-
-      print('✅ تم جلب المناقصات بنجاح - العدد: ${response.data['data']?['data']?.length ?? 0}');
-
-      final data = response.data;
-
-      if (data['success'] == true && data['data'] != null) {
-        final tendersData = data['data']['data'] as List<dynamic>?;
-
-        if (tendersData != null) {
-          final tenders = <TenderModel>[];
-
-          for (var json in tendersData) {
-            try {
-              final tender = TenderModel.fromJson(json);
-              tenders.add(tender);
-            } catch (e) {
-              print('❌ خطأ في تحويل JSON: $e');
-              print('📄 JSON: $json');
-            }
-          }
-
-          return tenders;
-        }
-      }
-
-      return [];
-    } on DioException catch (e) {
-      print('❌ خطأ Dio في جلب المناقصات: ${e.message}');
-      print('📊 نوع الخطأ: ${e.type}');
-      print('🔗 URL: ${e.requestOptions.uri}');
-
-      if (e.type == DioExceptionType.connectionError) {
-        throw Exception('تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت.');
-      }
-
-      throw Exception('حدث خطأ في جلب المناقصات');
-    } catch (e) {
-      print('❌ خطأ غير متوقع في جلب المناقصات: $e');
-      throw Exception('حدث خطأ غير متوقع');
-    }
-  }
-
-  Future<TenderModel> getTenderDetails(int tenderId) async {
-    try {
-      print('🔍 جلب تفاصيل المناقصة #$tenderId');
-
-      final response = await _apiClient.get(
-        ApiEndpoints.tenderDetails(tenderId),
-      );
-
-      print('✅ تم جلب تفاصيل المناقصة بنجاح');
-
-      final data = response.data;
-
-      if (data['success'] == true && data['data'] != null) {
-        return TenderModel.fromJson(data['data']);
-      }
-
-      throw Exception('لم يتم العثور على المناقصة');
-    } on DioException catch (e) {
-      print('❌ خطأ في جلب تفاصيل المناقصة: $e');
-      throw Exception('تعذر جلب تفاصيل المناقصة');
-    }
-  }
-// lib/core/services/tender_service.dart - أضيفي هذه الدالة
-Future<int> getTenderBidsCount(int tenderId) async {
-  try {
-    print('🔍 جلب عدد العروض للمناقصة #$tenderId');
-    
-    // جرب الـ endpoint التالي إذا كان موجوداً في Laravel
     final response = await _apiClient.get(
-      '${ApiEndpoints.tenderDetails(tenderId)}/bids-count',
+      ApiEndpoints.tenders,
+      queryParameters: query,
     );
-    
-    final data = response.data;
-    
-    if (data['success'] == true) {
-      // حاولي استخراج العدد بطرق مختلفة
-      int count = 0;
-      
-      if (data['data'] != null) {
-        if (data['data'] is Map && data['data']['count'] != null) {
-          count = _safeInt(data['data']['count']);
-        } else if (data['data'] is int) {
-          count = data['data'];
-        } else if (data['data'] is String) {
-          count = int.tryParse(data['data']) ?? 0;
-        }
-      } else if (data['count'] != null) {
-        count = _safeInt(data['count']);
-      }
-      
-      print('✅ عدد العروض للمناقصة #$tenderId: $count');
-      return count;
+
+    if (response.data?['success'] == true &&
+        response.data?['data']?['data'] is List) {
+      final list = response.data['data']['data'] as List<dynamic>;
+      return list.map((e) => TenderModel.fromJson(_asMap(e))).toList();
     }
-    
-    print('⚠️ لم يتم العثور على عدد العروض');
-    return 0;
-    
-  } catch (e) {
-    // إذا فشل الـ endpoint الأول، جربي طريقة بديلة
-    print('⚠️ المحاولة الأولى فشلت: $e، جرب الطريقة البديلة...');
-    
+
+    return [];
+  }
+
+  // ----------------- تفاصيل المناقصة -----------------
+  Future<TenderModel> getTenderDetails(int tenderId) async {
+    final response = await _apiClient.get(ApiEndpoints.tenderDetails(tenderId));
+
+    if (response.data?['success'] == true && response.data?['data'] != null) {
+      final json = _asMap(response.data['data']);
+      _fixNumericFields(json);
+      return TenderModel.fromJson(json);
+    }
+
+    throw Exception('لم يتم العثور على المناقصة');
+  }
+
+  // دالة مساعدة لإصلاح الحقول الرقمية
+  Map<String, dynamic> _fixNumericFields(Map<String, dynamic> data) {
+    final Map<String, dynamic> fixedData = {};
+
+    data.forEach((key, value) {
+      if (value is String) {
+        // محاولة تحويل الأرقام النصية
+        if (key.contains('id') || key.contains('Id') || key.contains('ID')) {
+          final intValue = int.tryParse(value);
+          fixedData[key] = intValue ?? value;
+        } else if (key.contains('budget') ||
+            key.contains('price') ||
+            key.contains('amount') ||
+            key.contains('cost')) {
+          final doubleValue = double.tryParse(value);
+          fixedData[key] = doubleValue ?? value;
+        } else if (value.toLowerCase() == 'null') {
+          fixedData[key] = null;
+        } else if (value.toLowerCase() == 'true' ||
+            value.toLowerCase() == 'false') {
+          fixedData[key] = value.toLowerCase() == 'true';
+        } else {
+          fixedData[key] = value;
+        }
+      } else if (value is num) {
+        // تحويل num إلى النوع المناسب
+        if (key.contains('id') || key.contains('Id') || key.contains('ID')) {
+          fixedData[key] = value.toInt();
+        } else if (key.contains('budget') ||
+            key.contains('price') ||
+            key.contains('amount') ||
+            key.contains('cost')) {
+          fixedData[key] = value.toDouble();
+        } else {
+          fixedData[key] = value;
+        }
+      } else {
+        fixedData[key] = value;
+      }
+    });
+
+    return fixedData;
+  }
+
+  // دالة مساعدة لحفظ الملف محلياً
+  Future<Map<String, dynamic>> _saveFileLocally(
+    typed_data.Uint8List bytes,
+    String fileName,
+  ) async {
     try {
-      // الطريقة البديلة: جلب جميع العروض ثم عدها
-      final bids = await getTenderBids(tenderId);
-      final count = bids.length;
-      print('✅ عدد العروض (الطريقة البديلة): $count');
-      return count;
-    } catch (e2) {
-      print('❌ فشلت الطريقة البديلة: $e2');
-      return 0;
+      // الحصول على directory للتخزين
+      final directory = await getApplicationDocumentsDirectory();
+      final filePath = '${directory.path}/$fileName';
+
+      // كتابة الملف
+      final file = File(filePath);
+      await file.writeAsBytes(bytes);
+
+      return {
+        'success': true,
+        'path': filePath,
+        'size': bytes.length,
+      };
+    } catch (e) {
+      rethrow;
     }
   }
-}
 
-// أضيفي هذه الدالة المساعدة
-int _safeInt(dynamic value) {
-  if (value == null) return 0;
-  if (value is int) return value;
-  if (value is String) return int.tryParse(value) ?? 0;
-  if (value is double) return value.toInt();
-  if (value is num) return value.toInt();
-  return 0;
-}
+  // ----------------- عدد العروض -----------------
+  Future<int> getTenderBidsCount(int tenderId) async {
+    try {
+      final response = await _apiClient.get(
+        '${ApiEndpoints.tenderDetails(tenderId)}/bids-count',
+      );
 
-// وإذا لم تكن موجودة، أضيفي دالة getTenderBids
-Future<List<BidModel>> getTenderBids(int tenderId) async {
-  try {
-    print('🔍 جلب عروض المناقصة #$tenderId');
-    
+      final data = response.data;
+      if (data?['success'] == true) {
+        return _safeInt(data['data']?['count'] ?? data['count']);
+      }
+    } catch (_) {}
+
+    // fallback
+    final bids = await getTenderBids(tenderId);
+    return bids.length;
+  }
+
+  // ----------------- جلب العروض -----------------
+  Future<List<BidModel>> getTenderBids(int tenderId) async {
     final response = await _apiClient.get(
       '${ApiEndpoints.tenderDetails(tenderId)}/bids',
     );
-    
-    final data = response.data;
-    
-    if (data['success'] == true && data['data'] != null) {
-      final bidsData = data['data'] as List<dynamic>? ?? [];
-      return bidsData.map((json) => BidModel.fromJson(json)).toList();
+
+    if (response.data?['success'] == true && response.data?['data'] is List) {
+      return (response.data['data'] as List)
+          .map((e) => BidModel.fromJson(_asMap(e)))
+          .toList();
     }
-    
-    return [];
-  } catch (e) {
-    print('❌ خطأ في جلب عروض المناقصة: $e');
+
     return [];
   }
-}
+
+  // ----------------- مناقصاتي -----------------
   Future<List<TenderModel>> getMyTenders() async {
-    try {
-      print('🔍 [TenderService] جلب مناقصاتي');
+    final response = await _apiClient.get(ApiEndpoints.myTenders);
 
-      final response = await _apiClient.get(ApiEndpoints.myTenders);
+    if (response.data?['success'] == true) {
+      final data = response.data?['data'];
+      final list = data is List ? data : data?['data'];
 
-      final data = response.data;
-      print('📦 [TenderService] بنية الرد: ${data.runtimeType}');
-
-      if (data['success'] == true) {
-        // حاول جميع البنى المحتملة
-        List<dynamic>? tendersData;
-
-        // الحالة 1: data['data'] مباشرة
-        if (data['data'] is List) {
-          tendersData = data['data'] as List<dynamic>;
-          print('✅ [TenderService] بنية مباشرة: ${tendersData.length} مناقصة');
-        }
-        // الحالة 2: data['data']['data'] (pagination)
-        else if (data['data'] != null &&
-            data['data'] is Map &&
-            data['data']['data'] is List) {
-          tendersData = data['data']['data'] as List<dynamic>;
-          print('✅ [TenderService] بنية pagination: ${tendersData.length} مناقصة');
-        }
-
-        if (tendersData != null && tendersData.isNotEmpty) {
-          final result = <TenderModel>[];
-
-          for (var json in tendersData) {
-            try {
-              final tender = TenderModel.fromJson(json);
-              result.add(tender);
-            } catch (e) {
-              print('❌ خطأ في تحويل JSON: $e');
-              print('📄 JSON المسبب: $json');
-
-              // إنشاء TenderModel يدوياً باستخدام الحقول المتاحة فقط
-              final tender = TenderModel(
-                id: _safeInt(json['id']),
-                title: json['title']?.toString() ?? 'بدون عنوان',
-                description: json['description']?.toString() ?? '',
-                categoryId: _safeInt(json['category_id']),
-                categoryName: json['category']?['name']?.toString() ??
-                    json['category_name']?.toString(),
-                budget: _safeDouble(json['budget']),
-                location: json['location']?.toString() ?? 'غير محدد',
-                status: json['status']?.toString() ?? 'open',
-                companyId: _safeInt(json['company_id'] ?? json['user_id']),
-                companyName: json['company']?['name']?.toString() ??
-                    json['company_name']?.toString(),
-                closingDate: _parseDateTime(json['closing_date']),
-                bidsCount: _safeInt(json['bids_count'] ?? json['bids']?.length),
-              );
-              result.add(tender);
-            }
-          }
-
-          print('✅ [TenderService] تم تحويل ${result.length} مناقصة بنجاح');
-          return result;
-        }
+      if (list is List) {
+        return list.map((e) => TenderModel.fromJson(_asMap(e))).toList();
       }
-
-      print('⚠️ [TenderService] لا توجد مناقصات أو بيانات فارغة');
-      return [];
-    } on DioException catch (e) {
-      print('❌ [TenderService] خطأ Dio في جلب مناقصاتي: ${e.message}');
-      print('🔗 URL: ${e.requestOptions.uri}');
-      print('📊 الرد: ${e.response?.data}');
-      print('🧾 StackTrace: ${e.stackTrace}');
-      return [];
-    } catch (e) {
-      print('❌ [TenderService] خطأ غير متوقع: $e');
-      print('🧾 StackTrace: $e');
-      return [];
     }
-  }
-// أضف هذه الدوال المساعدة في TenderService
 
-  double _safeDouble(dynamic value) {
-    if (value == null) return 0.0;
-    if (value is double) return value;
-    if (value is int) return value.toDouble();
-    if (value is String) {
-      final clean = value.replaceAll(',', '').trim();
-      return double.tryParse(clean) ?? 0.0;
-    }
-    if (value is num) return value.toDouble();
-    return 0.0;
+    return [];
   }
 
-  DateTime _parseDateTime(dynamic value) {
-    if (value == null) return DateTime.now();
-    if (value is DateTime) return value;
-    if (value is String) {
-      return DateTime.tryParse(value) ?? DateTime.now();
-    }
-    return DateTime.now();
-  }
+  // ----------------- إنشاء / تحديث -----------------
   Future<TenderModel> createTender(Map<String, dynamic> tenderData) async {
-    try {
-      print('➕ إنشاء مناقصة جديدة');
+    final response =
+        await _apiClient.post(ApiEndpoints.tenders, data: tenderData);
 
-      final response = await _apiClient.post(
-        ApiEndpoints.tenders,
-        data: tenderData,
-      );
-
-      final data = response.data;
-
-      if (data['success'] == true && data['data'] != null) {
-        return TenderModel.fromJson(data['data']);
-      }
-
-      throw Exception('فشل في إنشاء المناقصة');
-    } on DioException catch (e) {
-      print('❌ خطأ في إنشاء المناقصة: $e');
-
-      if (e.response?.data != null) {
-        final errorData = e.response!.data;
-        if (errorData['errors'] != null) {
-          final errors = errorData['errors'];
-          final errorMessages = errors.values.map((v) => v.join(', ')).join('\n');
-          throw Exception(errorMessages);
-        }
-      }
-
-      throw Exception('تعذر إنشاء المناقصة');
+    if (response.data?['success'] == true) {
+      return TenderModel.fromJson(_asMap(response.data['data']));
     }
+
+    throw Exception('فشل في إنشاء المناقصة');
   }
 
   Future<TenderModel> updateTender(
+      int tenderId, Map<String, dynamic> tenderData) async {
+    final response = await _apiClient.put(
+      ApiEndpoints.tenderDetails(tenderId),
+      data: tenderData,
+    );
+
+    if (response.data?['success'] == true) {
+      return TenderModel.fromJson(_asMap(response.data['data']));
+    }
+
+    throw Exception('فشل في تحديث المناقصة');
+  }
+
+  // ----------------- رفع مرفق -----------------
+  Future<Map<String, dynamic>> uploadTenderAttachment(
       int tenderId,
-      Map<String, dynamic> tenderData,
-      ) async {
+      String fileName,
+      List<int>? fileBytes,
+      String? filePath,
+      String? description) async {
     try {
-      print('✏️ تحديث المناقصة #$tenderId');
+      FormData formData;
 
-      final response = await _apiClient.put(
-        ApiEndpoints.tenderDetails(tenderId),
-        data: tenderData,
-      );
-
-      final data = response.data;
-
-      if (data['success'] == true && data['data'] != null) {
-        return TenderModel.fromJson(data['data']);
+      if (fileBytes != null) {
+        formData = FormData.fromMap({
+          'attachment': MultipartFile.fromBytes(
+            fileBytes,
+            filename: fileName,
+            contentType: MediaType('application', 'octet-stream'),
+          ),
+          'description': description ?? '',
+        });
+      } else if (filePath != null) {
+        formData = FormData.fromMap({
+          'attachment': await MultipartFile.fromFile(
+            filePath,
+            filename: fileName,
+            contentType: MediaType('application', 'octet-stream'),
+          ),
+          'description': description ?? '',
+        });
+      } else {
+        return {'success': false, 'message': 'لا يوجد ملف'};
       }
 
-      throw Exception('فشل في تحديث المناقصة');
-    } on DioException catch (e) {
-      print('❌ خطأ في تحديث المناقصة: $e');
-      throw Exception('تعذر تحديث المناقصة');
-    }
-  }
-
-  Future<void> uploadAttachment(
-      int tenderId,
-      FormData formData,
-      ) async {
-    try {
-      print('📎 رفع مرفق للمناقصة #$tenderId');
-
-      await _apiClient.uploadFile(
-        ApiEndpoints.tenderAttachments(tenderId),
-        formData,
+      final response = await _apiClient.post(
+        '/api/tenders/$tenderId/attachments',
+        data: formData,
       );
 
-      print('✅ تم رفع المرفق بنجاح');
-    } on DioException catch (e) {
-      print('❌ خطأ في رفع المرفق: $e');
-      throw Exception('تعذر رفع المرفق');
+      return response.data as Map<String, dynamic>;
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'فشل في رفع المرفق',
+        'error': e.toString()
+      };
     }
   }
 
-  Future<void> closeTender(
-      int tenderId,
-      String completionNotes,
-      int rating,
-      ) async {
+  // ----------------- تنزيل المرفق -----------------
+  Future<Map<String, dynamic>> downloadTenderAttachment(
+      int attachmentId, String fileName) async {
     try {
-      print('🔒 إغلاق المناقصة #$tenderId');
+      final Uint8List bytes = await _apiClient.downloadFile(
+        '/api/tenders/attachments/$attachmentId/download',
+      );
 
-      await _apiClient.post(
-        ApiEndpoints.closeTender(tenderId),
+      if (bytes.isEmpty) {
+        return {'success': false, 'message': 'الملف فارغ أو لم يتم التنزيل'};
+      }
+
+      final directory = await getApplicationDocumentsDirectory();
+      final filePath = '${directory.path}/$fileName';
+      final file = File(filePath);
+      await file.writeAsBytes(bytes, flush: true);
+
+      return {
+        'success': true,
+        'file_path': filePath,
+        'file_name': fileName,
+        'size': bytes.length,
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'فشل في تنزيل الملف',
+        'error': e.toString()
+      };
+    }
+  }
+
+  // ----------------- مرفقات المناقصة -----------------
+  Future<List<dynamic>> getTenderAttachments(int tenderId) async {
+    final response =
+        await _apiClient.get(ApiEndpoints.tenderAttachments(tenderId));
+
+    if (response.data?['success'] == true && response.data?['data'] is List) {
+      return response.data['data'] as List<dynamic>;
+    }
+
+    return [];
+  }
+
+  // ----------------- معلومات طالب الخدمة -----------------
+  Future<Map<String, dynamic>> getTenderCompanyInfo(int tenderId) async {
+    final response = await _apiClient.get(
+      '${ApiEndpoints.tenderDetails(tenderId)}/company-info',
+    );
+
+    if (response.data?['success'] == true) {
+      return response.data['data'] as Map<String, dynamic>? ?? {};
+    }
+
+    return {};
+  }
+
+  // ----------------- منح المناقصة -----------------
+  Future<void> awardTenderWithNotification(
+    int tenderId,
+    int bidId,
+    String companyName,
+  ) async {
+    final tender = await getTenderDetails(tenderId);
+    final bidService = BidService();
+    final bid = await bidService.getBidDetails(bidId);
+
+    await bidService.selectWinningBidWithNotification(
+      tenderId,
+      bidId,
+      tender.title,
+      companyName,
+      bid.financialAmount,
+    );
+  }
+
+  // ================= أدوات مساعدة =================
+  Map<String, dynamic> _asMap(dynamic json) {
+    if (json is Map<String, dynamic>) return json;
+    if (json is String) return jsonDecode(json);
+    return {};
+  }
+
+  int _safeInt(dynamic value) {
+    if (value is int) return value;
+    if (value is String) return int.tryParse(value) ?? 0;
+    if (value is num) return value.toInt();
+    return 0;
+  }
+
+  // دالة لعرض الملف
+  Future<Map<String, dynamic>> viewAttachment(
+    int attachmentId,
+    String fileName,
+  ) async {
+    try {
+      // 🔥 التعديل: إضافة /download في النهاية
+      final apiPath = '/api/tenders/attachments/$attachmentId/download';
+
+      // على Web، نعيد الرابط مباشرة للعرض
+      if (kIsWeb) {
+        final url = '${AppConstants.baseUrl}$apiPath';
+
+        // 🔥 اختبر الرابط أولاً
+        try {
+          final response = await _apiClient.dio.head(url);
+          if (response.statusCode == 200) {
+            return {
+              'success': true,
+              'message': 'جاهز للعرض',
+              'url': url,
+              'is_web': true,
+            };
+          }
+        } catch (e) {
+          // 🔥 جرب رابط الـ storage مباشرة
+          return _tryStorageLink(attachmentId, fileName);
+        }
+      }
+
+      // على Mobile، ننزله أولاً ثم نعرضه
+      try {
+        final typed_data.Uint8List bytes =
+            await _apiClient.downloadFile(apiPath);
+
+        final result = await _saveFileLocally(bytes, fileName);
+        return {
+          'success': true,
+          'message': 'تم تحميل الملف للعرض',
+          'file_path': result['path'],
+          'file_name': fileName,
+          'size': bytes.length,
+          'is_web': false,
+        };
+      } catch (e) {
+        // 🔥 إذا فشل الـ API، جرب الـ storage
+        return _tryStorageLink(attachmentId, fileName);
+      }
+    } on DioException catch (e) {
+      // 🔥 جرب الـ storage كبديل
+      final storageResult = await _tryStorageLink(attachmentId, fileName);
+      if (storageResult['success'] == true) {
+        return storageResult;
+      }
+
+      return {
+        'success': false,
+        'message': 'تعذر عرض المرفق: ${e.message}',
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'حدث خطأ غير متوقع في العرض',
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> viewAttachmentDirect(
+      int attachmentId, String fileName) async {
+    return await viewAttachment(attachmentId, fileName);
+  }
+
+  // 🔥 دالة مساعدة لجرب رابط الـ storage
+  Future<Map<String, dynamic>> _tryStorageLink(
+    int attachmentId,
+    String fileName,
+  ) async {
+    try {
+      // بناء رابط الـ storage الافتراضي
+      final storageUrl =
+          '${AppConstants.baseUrl}/storage/tender_attachments/$attachmentId';
+
+      if (kIsWeb) {
+        return {
+          'success': true,
+          'message': 'جاهز للعرض من الـ storage',
+          'url': storageUrl,
+          'is_web': true,
+          'is_storage_link': true,
+        };
+      }
+
+      // للموبايل، حاول تحميل من الـ storage
+      final bytes = await _apiClient.downloadFileFromUrl(storageUrl);
+      final result = await _saveFileLocally(bytes, fileName);
+
+      return {
+        'success': true,
+        'message': 'تم التحميل من الـ storage',
+        'file_path': result['path'],
+        'file_name': fileName,
+        'size': bytes.length,
+        'is_web': false,
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'تعذر العثور على الملف في أي مكان',
+      };
+    }
+  }
+
+  // ==================== دوال رحلة الدفع ====================
+
+  Future<List<Map<String, dynamic>>> getTenderHistory(int tenderId) async {
+    try {
+      final response = await _apiClient.get('/api/tenders/$tenderId/history');
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true && data['data'] != null) {
+        return List<Map<String, dynamic>>.from(data['data'] as List);
+      }
+
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+// اختيار الفائز وتحديث الحالة إلى payment_pending
+  Future<Map<String, dynamic>> selectWinningBid(int tenderId, int bidId) async {
+    try {
+      final response = await _apiClient.post(
+        '/api/tenders/$tenderId/select-bid/$bidId',
+      );
+
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'فشل في اختيار الفائز');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// رفع إيصال الدفع وتحديث الحالة إلى under_review
+  Future<Map<String, dynamic>> uploadPaymentProof({
+    required int tenderId,
+    required dynamic receiptImage, // يمكن أن يكون File أو Uint8List
+    required String bankReference,
+    String notes = '',
+    String? fileName,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'bank_reference': bankReference,
+        'notes': notes,
+      });
+
+      // التعامل مع الملف بناءً على المنصة
+      if (receiptImage is File) {
+        // للموبايل
+        formData.files.add(MapEntry(
+          'receipt_image',
+          await MultipartFile.fromFile(
+            receiptImage.path,
+            filename: fileName ??
+                'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          ),
+        ));
+      } else if (receiptImage is Uint8List) {
+        // للويب
+        formData.files.add(MapEntry(
+          'receipt_image',
+          MultipartFile.fromBytes(
+            receiptImage,
+            filename: fileName ??
+                'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          ),
+        ));
+      } else {
+        throw Exception('نوع الملف غير مدعوم');
+      }
+
+      final response = await _apiClient.post(
+        '/api/tenders/$tenderId/upload-proof',
+        data: formData,
+      );
+
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'فشل في رفع الإيصال');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// بدء تنفيذ المناقصة بعد تأكيد الدفع
+  Future<Map<String, dynamic>> startExecution(int tenderId) async {
+    try {
+      final response = await _apiClient.post(
+        '/api/company/tenders/$tenderId/start-execution',
+      );
+
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'فشل في بدء التنفيذ');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// الحصول على حالة الدفع للمناقصة
+  Future<Map<String, dynamic>> getTenderPaymentStatus(int tenderId) async {
+    try {
+      final response =
+          await _apiClient.get('/api/tenders/$tenderId/payment-status');
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        return {
+          'has_payment': true,
+          'status': data['data']?['status'] ?? 'none',
+          'transaction': data['data']?['transaction'],
+          'tender': data['data']?['tender'],
+        };
+      }
+
+      return {
+        'has_payment': false,
+        'status': 'none',
+        'message': data['message'] ?? 'لا توجد معلومات دفع',
+      };
+    } catch (e) {
+      return {
+        'has_payment': false,
+        'status': 'error',
+        'message': 'تعذر جلب معلومات الدفع',
+      };
+    }
+  }
+
+// الحصول على تفاصيل المعاملة المالية للمناقصة
+  Future<Map<String, dynamic>> getTenderTransaction(int tenderId) async {
+    try {
+      final response =
+          await _apiClient.get('/api/tenders/$tenderId/transaction');
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true && data['data'] != null) {
+        return data['data'] as Map<String, dynamic>;
+      }
+
+      return {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+// إغلاق المناقصة بعد اكتمال التنفيذ
+  Future<Map<String, dynamic>> closeTender({
+    required int tenderId,
+    required String completionNotes,
+    int rating = 5,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        '/api/tenders/$tenderId/close',
         data: {
           'completion_notes': completionNotes,
           'rating': rating,
         },
       );
 
-      print('✅ تم إغلاق المناقصة بنجاح');
-    } on DioException catch (e) {
-      print('❌ خطأ في إغلاق المناقصة: $e');
-      throw Exception('تعذر إغلاق المناقصة');
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'فشل في إغلاق المناقصة');
+    } catch (e) {
+      rethrow;
     }
   }
 
-  Future<List<dynamic>> getTenderAttachments(int tenderId) async {
+// ----------------- إكمال المناقصة بعد التنفيذ -----------------
+  Future<Map<String, dynamic>> closeProjectTender({
+    required int tenderId,
+    required String completionNotes,
+    int rating = 5,
+  }) async {
     try {
-      print('📂 جلب مرفقات المناقصة #$tenderId');
-
-      final response = await _apiClient.get(
-        ApiEndpoints.tenderAttachments(tenderId),
+      final response = await _apiClient.post(
+        '/api/company/tenders/$tenderId/close-project',
+        data: {
+          'completion_notes': completionNotes,
+          'rating': rating,
+        },
       );
 
-      final data = response.data;
+      final data = response.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'فشل في إكمال المناقصة');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// الحصول على سجل حالة المناقصة
+  Future<List<Map<String, dynamic>>> getTenderStatusHistory(
+      int tenderId) async {
+    try {
+      final response =
+          await _apiClient.get('/api/tenders/$tenderId/status-history');
+      final data = response.data as Map<String, dynamic>;
 
       if (data['success'] == true && data['data'] != null) {
-        final attachments = data['data']['data'] as List<dynamic>?;
-        return attachments ?? [];
+        return List<Map<String, dynamic>>.from(data['data'] as List);
       }
 
       return [];
-    } on DioException catch (e) {
-      print('❌ خطأ في جلب المرفقات: $e');
+    } catch (e) {
       return [];
+    }
+  }
+
+  // ✅ حذف مناقصة
+  Future<void> deleteTender(int tenderId) async {
+    try {
+      final response = await _apiClient.delete(
+        ApiEndpoints.tenderDetails(tenderId),
+      );
+
+      if (response.data['success'] != true) {
+        throw Exception(response.data['message'] ?? 'فشل حذف المناقصة');
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ✅ تحديث حالة المناقصة
+  Future<void> updateTenderStatus(int tenderId, String newStatus) async {
+    try {
+      final response = await _apiClient.patch(
+        '${ApiEndpoints.tenderDetails(tenderId)}/status',
+        data: {'status': newStatus},
+      );
+
+      if (response.data['success'] != true) {
+        throw Exception(response.data['message'] ?? 'فشل تحديث الحالة');
+      }
+    } catch (e) {
+      rethrow;
     }
   }
 }

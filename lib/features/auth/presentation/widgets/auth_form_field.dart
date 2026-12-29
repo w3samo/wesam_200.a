@@ -32,7 +32,7 @@ class AuthFormField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.gray,
             fontSize: 14,
             fontWeight: FontWeight.w500,
@@ -47,33 +47,32 @@ class AuthFormField extends StatelessWidget {
           maxLines: maxLines,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: TextStyle(
+            hintStyle: const TextStyle(
               color: AppColors.lightGray,
               fontSize: 14,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: AppColors.lightGray),
+              borderSide: const BorderSide(color: AppColors.lightGray),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: AppColors.lightGray),
+              borderSide: const BorderSide(color: AppColors.lightGray),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: AppColors.primary),
+              borderSide: const BorderSide(color: AppColors.primary),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: AppColors.error),
+              borderSide: const BorderSide(color: AppColors.error),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: AppColors.error),
+              borderSide: const BorderSide(color: AppColors.error),
             ),
             filled: true,
             fillColor: AppColors.white,
-
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 16,
@@ -83,12 +82,12 @@ class AuthFormField extends StatelessWidget {
               color: AppColors.gray,
             ),
             suffixIcon: suffixIcon,
-            errorStyle: TextStyle(
+            errorStyle: const TextStyle(
               color: AppColors.error,
               fontSize: 12,
             ),
           ),
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.black,
             fontSize: 14,
           ),

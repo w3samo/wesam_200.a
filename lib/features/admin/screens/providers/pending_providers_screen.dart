@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
 import 'package:tenders_platform/features/admin/screens/providers/provider_documents_screen.dart';
+import 'package:tenders_platform/core/utils/storage.dart';
 import '../../viewmodels/pending_providers_viewmodel.dart';
 import '../../models/provider_model.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 
 class PendingProvidersScreen extends StatefulWidget {
   const PendingProvidersScreen({super.key});
@@ -26,167 +30,161 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
+        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
         appBar: AppBar(
-          title: const Text('المزودون بانتظار المراجعة'),
+          title: Text(AppStrings.pendingProviders(context)), // âœ…
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () => _viewModel.loadPendingProviders(refresh: true),
-              tooltip: 'تحديث القائمة',
+              tooltip: AppStrings.refreshList(context), // âœ…
             ),
             IconButton(
               icon: const Icon(Icons.info_outline),
               onPressed: _showInstructions,
-              tooltip: 'تعليمات',
+              tooltip: AppStrings.instructions(context), // âœ…
+            ),
+            IconButton(
+              icon: const Icon(Icons.logout),
+              onPressed: () => _confirmLogout(context),
+              tooltip: AppStrings.logout(context), // âœ…
             ),
           ],
         ),
-        body: Consumer<PendingProvidersViewModel>(
-          builder: (context, viewModel, child) {
-            // حالة التحميل
-            if (viewModel.isLoading && viewModel.providers.isEmpty) {
-              return const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text(
-                      'جاري تحميل بيانات المزودين...',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            // حالة الخطأ
-            if (viewModel.errorMessage != null && viewModel.providers.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      child: Text(
-                        viewModel.errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.red, fontSize: 16),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('إعادة المحاولة'),
-                      onPressed: () => viewModel.loadPendingProviders(refresh: true),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      icon: const Icon(Icons.help_outline),
-                      label: const Text('مساعدة'),
-                      onPressed: _showInstructions,
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            // حالة عدم وجود مزودين
-            if (viewModel.providers.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.check_circle, size: 80, color: Colors.green),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'لا توجد طلبات مراجعة حالياً',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'جميع المزودين تمت مراجعتهم',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('تحديث القائمة'),
-                      onPressed: () => viewModel.loadPendingProviders(refresh: true),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            // إحصائيات
-            final stats = viewModel.getStats();
-
-            return Column(
-              children: [
-                // شريط الإحصائيات
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  color: Colors.grey[50],
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+        body: DashboardPageBackground(
+          maxWidth: 1200,
+          child: Consumer<PendingProvidersViewModel>(
+            builder: (context, viewModel, child) {
+              if (viewModel.isLoading && viewModel.providers.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _buildStatItem(
-                        icon: Icons.person_outline,
-                        value: '${viewModel.providers.length}',
-                        label: 'المزودين',
-                        color: Colors.blue,
-                      ),
-                      _buildStatItem(
-                        icon: Icons.description,
-                        value: stats['has_documents'] ? '✓' : '✗',
-                        label: 'مستندات',
-                        color: stats['has_documents'] ? Colors.green : Colors.orange,
-                      ),
-                      _buildStatItem(
-                        icon: Icons.today,
-                        value: '${stats['new_today']}',
-                        label: 'جدد اليوم',
-                        color: Colors.purple,
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 16),
+                      Text(
+                        AppStrings.loadingData(context),
+                        style: const TextStyle(color: Colors.grey),
                       ),
                     ],
                   ),
-                ),
+                );
+              }
 
-                // قائمة المزودين
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: () async {
-                      await viewModel.loadPendingProviders(refresh: true);
-                    },
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: viewModel.providers.length,
-                      itemBuilder: (context, index) {
-                        final provider = viewModel.providers[index];
-                        return _buildProviderCard(provider, context);
-                      },
+              if (viewModel.errorMessage != null &&
+                  viewModel.providers.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.error_outline,
+                          size: 64, color: Colors.red),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(
+                          viewModel.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style:
+                              const TextStyle(color: Colors.red, fontSize: 16),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.refresh),
+                        label: Text(AppStrings.retry(context)), // âœ…
+                        onPressed: () =>
+                            viewModel.loadPendingProviders(refresh: true),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              if (viewModel.providers.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.check_circle,
+                          size: 80, color: Colors.green),
+                      const SizedBox(height: 20),
+                      Text(
+                        AppStrings.noPendingRequests(context), // âœ…
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        AppStrings.allProvidersReviewed(context), // âœ…
+                        style: const TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 24),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.refresh),
+                        label: Text(AppStrings.refreshList(context)), // âœ…
+                        onPressed: () =>
+                            viewModel.loadPendingProviders(refresh: true),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    color: Colors.grey[50],
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatItem(
+                          icon: Icons.person_outline,
+                          value: '${viewModel.providers.length}',
+                          label: AppStrings.providers(context), // âœ…
+                          color: const Color(0xFF0F5392),
+                        ),
+                        _buildStatItem(
+                          icon: Icons.description,
+                          value: viewModel.getDocumentsStats(),
+                          label: AppStrings.sufficientDocuments(context), // âœ…
+                          color: Colors.green,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            );
-          },
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        await viewModel.loadPendingProviders(refresh: true);
+                      },
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: viewModel.providers.length,
+                        itemBuilder: (context, index) {
+                          final provider = viewModel.providers[index];
+                          return _buildProviderCard(provider, context);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
         floatingActionButton: Consumer<PendingProvidersViewModel>(
           builder: (context, viewModel, child) {
             if (viewModel.providers.isNotEmpty) {
               return FloatingActionButton.extended(
                 icon: const Icon(Icons.refresh),
-                label: const Text('تحديث'),
+                label: Text(AppStrings.refresh(context)), // âœ…
                 onPressed: () => viewModel.loadPendingProviders(refresh: true),
-                backgroundColor: Colors.blue,
+                backgroundColor: const Color(0xFF0F5392),
                 foregroundColor: Colors.white,
               );
             }
@@ -208,7 +206,7 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: color, size: 20),
@@ -235,8 +233,8 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
   }
 
   Widget _buildProviderCard(PendingProvider provider, BuildContext context) {
-    final viewModel = Provider.of<PendingProvidersViewModel>(context, listen: true);
-    final documentsCount = viewModel.getDocumentsCountForProvider(provider.id);
+    final documentsCount = _viewModel.getDocumentsCountForProvider(provider.id);
+    final hasEnoughDocuments = documentsCount >= 2;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -249,17 +247,17 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // رأس البطاقة
             Row(
               children: [
                 Container(
                   width: 50,
                   height: 50,
                   decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
+                    color: const Color(0xFF0F5392).withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.business_center, color: Colors.blue),
+                  child: const Icon(Icons.business_center,
+                      color: Color(0xFF0F5392)),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -285,20 +283,23 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.1),
+                    color: Colors.orange.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                    border:
+                        Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.access_time, size: 14, color: Colors.orange),
+                      const Icon(Icons.access_time,
+                          size: 14, color: Colors.orange),
                       const SizedBox(width: 4),
-                      const Text(
-                        'قيد المراجعة',
-                        style: TextStyle(
+                      Text(
+                        AppStrings.pending(context), // âœ…
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: Colors.orange,
@@ -309,54 +310,55 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 16),
-
-            // معلومات المزود
             _buildInfoRow(
               icon: Icons.email,
-              label: 'البريد الإلكتروني:',
+              label: '${AppStrings.email(context)}:', // âœ…
               value: provider.email,
             ),
             _buildInfoRow(
               icon: Icons.phone,
-              label: 'رقم الهاتف:',
+              label: '${AppStrings.phoneNumber(context)}:', // âœ…
               value: provider.phone,
             ),
-            if (provider.specialization != null && provider.specialization!.isNotEmpty)
+            if (provider.specialization != null &&
+                provider.specialization!.isNotEmpty)
               _buildInfoRow(
                 icon: Icons.category,
-                label: 'التخصص:',
+                label: '${AppStrings.specialization(context)}:', // âœ…
                 value: provider.specialization!,
               ),
             _buildInfoRow(
               icon: Icons.description,
-              label: 'عدد المستندات:',
-              value: _formatDocumentCount(documentsCount), // استخدم القيمة الفعلية
+              label: '${AppStrings.documentsCount(context)}:', // âœ…
+              value: '$documentsCount ${hasEnoughDocuments ? '✓' : '✗'}',
             ),
             _buildInfoRow(
               icon: Icons.calendar_today,
-              label: 'تاريخ التسجيل:',
+              label: '${AppStrings.registrationDate(context)}:', // âœ…
               value: _formatDate(provider.createdAt),
             ),
-
             const SizedBox(height: 16),
             const Divider(),
-
-            // أزرار الإجراءات
             Column(
               children: [
-                // صف الأزرار الأول
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.description, size: 18),
-                        label: Text(documentsCount > 0 ? 'عرض المستندات' : 'التحقق من المستندات'),
+                        label: Text(documentsCount > 0
+                            ? '${AppStrings.viewDocuments(context)} ($documentsCount)'
+                            : AppStrings.noDocuments(context)), // âœ…
                         onPressed: () => _viewDocuments(provider, context),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.blue,
-                          side: BorderSide(color: Colors.blue.shade300),
+                          foregroundColor: documentsCount > 0
+                              ? const Color(0xFF0F5392)
+                              : Colors.grey,
+                          side: BorderSide(
+                              color: documentsCount > 0
+                                  ? const Color(0xFF0F5392)
+                                  : Colors.grey.shade300),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
@@ -365,10 +367,13 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
                     Expanded(
                       child: ElevatedButton.icon(
                         icon: const Icon(Icons.check_circle, size: 18),
-                        label: const Text('اعتماد المزود'),
-                        onPressed: () => _approveProvider(provider, context),
+                        label: Text(AppStrings.approveProvider(context)), // âœ…
+                        onPressed: !hasEnoughDocuments
+                            ? null
+                            : () => _approveProvider(provider, context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
+                          backgroundColor:
+                              hasEnoughDocuments ? Colors.green : Colors.grey,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
@@ -376,13 +381,10 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 8),
-
-                // زر الرفض
                 OutlinedButton.icon(
                   icon: const Icon(Icons.cancel, size: 18),
-                  label: const Text('رفض الطلب'),
+                  label: Text(AppStrings.rejectRequest(context)), // âœ…
                   onPressed: () => _rejectProvider(provider, context),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
@@ -398,19 +400,6 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
     );
   }
 
-  String _formatDocumentCount(int count) {
-    if (count == 0) {
-      return 'جاري التحقق...';
-    } else if (count == 1) {
-      return 'مستند واحد';
-    } else if (count == 2) {
-      return 'مستندان';
-    } else if (count <= 10) {
-      return '$count مستندات';
-    } else {
-      return '$count مستند';
-    }
-  }
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
@@ -454,9 +443,8 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  Future<void> _viewDocuments(PendingProvider provider, BuildContext context) async {
-    print('📄 عرض مستندات المزود: ${provider.businessName} (ID: ${provider.id})');
-
+  Future<void> _viewDocuments(
+      PendingProvider provider, BuildContext context) async {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -468,48 +456,47 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
     );
 
     if (result == true && context.mounted) {
-      // Refresh list if provider was approved from documents screen
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم تحديث القائمة'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(AppStrings.listUpdated(context)), // âœ…
+          duration: const Duration(seconds: 2),
         ),
       );
       _viewModel.loadPendingProviders(refresh: true);
     }
   }
 
-  Future<void> _approveProvider(PendingProvider provider, BuildContext context) async {
-    print('✅ محاولة اعتماد المزود: ${provider.businessName} (ID: ${provider.id})');
-
+  Future<void> _approveProvider(
+      PendingProvider provider, BuildContext context) async {
     final result = await showDialog<String>(
       context: context,
       builder: (context) {
         final TextEditingController notesController = TextEditingController();
         return AlertDialog(
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.check_circle, color: Colors.green),
-              SizedBox(width: 8),
-              Text('اعتماد المزود'),
+              const Icon(Icons.check_circle, color: Colors.green),
+              const SizedBox(width: 8),
+              Text(AppStrings.approveProvider(context)), // âœ…
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('هل أنت متأكد من اعتماد المزود "${provider.businessName}"؟'),
+              Text(AppStrings.confirmApproveProvider(
+                  context, provider.businessName)), // âœ…
               const SizedBox(height: 16),
-              const Text(
-                'ملاحظات إضافية (اختياري):',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                AppStrings.additionalNotesOptional(context), // âœ…
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: notesController,
-                decoration: const InputDecoration(
-                  hintText: 'أدخل ملاحظات حول الاعتماد...',
-                  border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.all(12),
+                decoration: InputDecoration(
+                  hintText: AppStrings.enterApprovalNotes(context), // âœ…
+                  border: const OutlineInputBorder(),
+                  contentPadding: const EdgeInsets.all(12),
                 ),
                 maxLines: 3,
               ),
@@ -518,10 +505,9 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
           actions: [
             TextButton(
               onPressed: () {
-                print('❌ إلغاء اعتماد المزود');
                 Navigator.pop(context);
               },
-              child: const Text('إلغاء'),
+              child: Text(AppStrings.cancel(context)), // âœ…
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -529,10 +515,9 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () {
-                print('📝 اعتماد المزود مع الملاحظات: ${notesController.text}');
                 Navigator.pop(context, notesController.text);
               },
-              child: const Text('اعتماد المزود'),
+              child: Text(AppStrings.approve(context)), // âœ…
             ),
           ],
         );
@@ -548,7 +533,8 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
       if (success && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('تم اعتماد المزود "${provider.businessName}" بنجاح'),
+            content: Text(AppStrings.providerApproved(
+                context, provider.businessName)), // âœ…
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
@@ -556,19 +542,18 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
         );
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('فشل في اعتماد المزود'),
+          SnackBar(
+            content: Text(AppStrings.providerApprovalFailed(context)), // âœ…
             backgroundColor: Colors.red,
-            duration: Duration(seconds: 3),
+            duration: const Duration(seconds: 3),
           ),
         );
       }
     }
   }
 
-  Future<void> _rejectProvider(PendingProvider provider, BuildContext context) async {
-    print('❌ محاولة رفض المزود: ${provider.businessName} (ID: ${provider.id})');
-
+  Future<void> _rejectProvider(
+      PendingProvider provider, BuildContext context) async {
     final result = await showDialog<String>(
       context: context,
       builder: (context) {
@@ -578,26 +563,27 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.cancel, color: Colors.red),
-                  SizedBox(width: 8),
-                  Text('رفض طلب المزود'),
+                  const Icon(Icons.cancel, color: Colors.red),
+                  const SizedBox(width: 8),
+                  Text(AppStrings.rejectProviderRequest(context)), // âœ…
                 ],
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('يرجى تحديد سبب رفض طلب المزود "${provider.businessName}":'),
+                  Text(AppStrings.confirmRejectProvider(
+                      context, provider.businessName)), // âœ…
                   const SizedBox(height: 16),
                   TextField(
                     controller: reasonController,
                     decoration: InputDecoration(
-                      hintText: 'أدخل سبب الرفض...',
+                      hintText: AppStrings.rejectionReason(context), // âœ…
                       border: const OutlineInputBorder(),
                       contentPadding: const EdgeInsets.all(12),
                       errorText: !isValid && reasonController.text.isEmpty
-                          ? 'هذا الحقل مطلوب'
+                          ? AppStrings.reasonRequired(context) // âœ…
                           : null,
                     ),
                     maxLines: 4,
@@ -612,10 +598,9 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
               actions: [
                 TextButton(
                   onPressed: () {
-                    print('❌ إلغاء رفض المزود');
                     Navigator.pop(context);
                   },
-                  child: const Text('إلغاء'),
+                  child: Text(AppStrings.cancel(context)), // âœ…
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -625,10 +610,9 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
                   onPressed: !isValid
                       ? null
                       : () {
-                    print('📝 رفض المزود بالسبب: ${reasonController.text}');
-                    Navigator.pop(context, reasonController.text);
-                  },
-                  child: const Text('رفض المزود'),
+                          Navigator.pop(context, reasonController.text);
+                        },
+                  child: Text(AppStrings.reject(context)), // âœ…
                 ),
               ],
             );
@@ -643,7 +627,8 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
       if (success && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('تم رفض طلب المزود "${provider.businessName}"'),
+            content: Text(AppStrings.providerRejected(
+                context, provider.businessName)), // âœ…
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
@@ -651,10 +636,10 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
         );
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('فشل في رفض المزود'),
+          SnackBar(
+            content: Text(AppStrings.providerRejectionFailed(context)), // âœ…
             backgroundColor: Colors.red,
-            duration: Duration(seconds: 3),
+            duration: const Duration(seconds: 3),
           ),
         );
       }
@@ -665,11 +650,11 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.help_outline, color: Colors.blue),
-            SizedBox(width: 8),
-            Text('تعليمات المراجعة'),
+            const Icon(Icons.help_outline, color: Color(0xFF0F5392)),
+            const SizedBox(width: 8),
+            Text(AppStrings.reviewInstructions(context)), // âœ…
           ],
         ),
         content: Column(
@@ -677,29 +662,29 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildInstructionItem(
-              '1. عرض المستندات',
-              'انقر على "عرض المستندات" لمراجعة أوراق المزود القانونية',
+              '1. ${AppStrings.viewDocuments(context)}',
+              AppStrings.viewDocumentsInstruction(context), // âœ…
             ),
             const SizedBox(height: 12),
             _buildInstructionItem(
-              '2. اعتماد المزود',
-              'بعد التأكد من صحة المستندات، انقر على "اعتماد المزود"',
+              '2. ${AppStrings.approveProvider(context)}',
+              AppStrings.approveProviderInstruction(context), // âœ…
             ),
             const SizedBox(height: 12),
             _buildInstructionItem(
-              '3. رفض الطلب',
-              'إذا كانت المستندات غير كاملة أو غير صحيحة، انقر على "رفض الطلب"',
+              '3. ${AppStrings.rejectRequest(context)}',
+              AppStrings.rejectRequestInstruction(context), // âœ…
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: const Color(0xFF0F5392).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Text(
-                'ملاحظة: بعد الاعتماد، سيتم نقل المزود إلى قائمة "المزودين المعتمدين"',
-                style: TextStyle(color: Colors.blue),
+              child: Text(
+                AppStrings.documentsRequiredNote(context), // âœ…
+                style: const TextStyle(color: Color(0xFF0F5392)),
               ),
             ),
           ],
@@ -707,7 +692,7 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('حسناً'),
+            child: Text(AppStrings.ok(context)), // âœ…
           ),
         ],
       ),
@@ -722,7 +707,7 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
           title,
           style: const TextStyle(
             fontWeight: FontWeight.bold,
-            color: Colors.blue,
+            color: Color(0xFF0F5392),
           ),
         ),
         const SizedBox(height: 4),
@@ -731,6 +716,34 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
           style: const TextStyle(color: Colors.grey),
         ),
       ],
+    );
+  }
+
+  void _confirmLogout(BuildContext parentContext) {
+    showDialog(
+      context: parentContext,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.confirmLogout(context)), // âœ…
+        content: Text(AppStrings.confirmLogoutMessage(context)), // âœ…
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(AppStrings.cancel(context)), // âœ…
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await Storage().clearAll();
+              if (!parentContext.mounted) return;
+              parentContext.go('/login');
+            },
+            child: Text(
+              AppStrings.logout(context), // âœ…
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

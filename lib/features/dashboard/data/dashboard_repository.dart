@@ -12,23 +12,19 @@ class DashboardRepository {
 
   Future<Map<String, dynamic>> getCompanyStats() async {
     try {
-      print('🏢 جلب إحصائيات الشركة');
-
       final myTenders = await _tenderService.getMyTenders();
       final pendingBids = await _bidService.getProviderBids(status: 'pending');
 
       final activeTenders = myTenders.where((t) => t.status == 'open').length;
-      final completedTenders = myTenders.where((t) =>
-      t.status == 'completed' || t.status == 'closed'
-      ).length;
+      final completedTenders = myTenders
+          .where((t) => t.status == 'completed' || t.status == 'closed')
+          .length;
 
       final pendingBidsCount = pendingBids.length;
 
       final totalSpent = myTenders
           .where((t) => t.status == 'completed' || t.status == 'closed')
           .fold<double>(0, (sum, tender) => sum + tender.budget);
-
-      print('✅ إحصائيات الشركة: $activeTenders مناقصات نشطة, $completedTenders مكتملة, $pendingBidsCount عروض معلقة');
 
       return {
         'success': true,
@@ -40,7 +36,6 @@ class DashboardRepository {
         'totalTenders': myTenders.length,
       };
     } catch (e) {
-      print('❌ خطأ في جلب إحصائيات الشركة: $e');
       return {
         'success': false,
         'activeTenders': 0,
@@ -55,8 +50,6 @@ class DashboardRepository {
 
   Future<Map<String, dynamic>> getProviderStats() async {
     try {
-      print('👷 جلب إحصائيات المورد');
-
       final stats = await _providerService.getProviderStats();
       final myBids = await _bidService.getProviderBids();
       final availableTenders = await _tenderService.getAllTenders(
@@ -76,7 +69,6 @@ class DashboardRepository {
         'tendersCount': stats['tendersCount'] ?? 0,
       };
     } catch (e) {
-      print('❌ خطأ في جلب إحصائيات المورد: $e');
       return {
         'success': false,
         'activeBids': 0,
@@ -95,7 +87,6 @@ class DashboardRepository {
     try {
       return await _tenderService.getMyTenders();
     } catch (e) {
-      print('❌ خطأ في جلب مناقصات الشركة: $e');
       return [];
     }
   }
@@ -104,7 +95,6 @@ class DashboardRepository {
     try {
       return await _bidService.getProviderBids();
     } catch (e) {
-      print('❌ خطأ في جلب عروض المورد: $e');
       return [];
     }
   }
@@ -113,18 +103,18 @@ class DashboardRepository {
     try {
       return await _tenderService.getAllTenders(status: 'open');
     } catch (e) {
-      print('❌ خطأ في جلب المناقصات المتاحة: $e');
       return [];
     }
   }
 
   Future<BidModel> submitBid(
-      int tenderId,
-      double financialAmount,
-      String technicalProposal,
-      int durationDays,
-      String? notes,
-      ) async {
+    int tenderId,
+    double financialAmount,
+    String technicalProposal,
+    int durationDays,
+    String? notes,
+    String? currency,
+  ) async {
     try {
       return await _bidService.submitBid(
         tenderId,
@@ -132,9 +122,9 @@ class DashboardRepository {
         technicalProposal,
         durationDays,
         notes,
+        currency,
       );
     } catch (e) {
-      print('❌ خطأ في تقديم العرض: $e');
       rethrow;
     }
   }

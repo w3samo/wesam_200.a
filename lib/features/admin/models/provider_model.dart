@@ -32,13 +32,9 @@ class PendingProvider {
 
   factory PendingProvider.fromJson(Map<String, dynamic> json) {
     // طباعة JSON الكامل لفهم الهيكل
-    print('\n📋 =========== JSON للتحقق ===========');
     json.forEach((key, value) {
-      if (value != null) {
-        print('   $key: $value (${value.runtimeType})');
-      }
+      if (value != null) {}
     });
-    print('====================================\n');
 
     int safeInt(dynamic value) {
       if (value is int) return value;
@@ -77,9 +73,9 @@ class PendingProvider {
 
     // استخراج بيانات المستخدم
     final Map<String, dynamic>? userData =
-    (json['user'] is Map<String, dynamic>)
-        ? Map<String, dynamic>.from(json['user'] as Map<String, dynamic>)
-        : null;
+        (json['user'] is Map<String, dynamic>)
+            ? Map<String, dynamic>.from(json['user'] as Map<String, dynamic>)
+            : null;
 
     // البحث البسيط عن عدد المستندات
     int documentsCount = 0;
@@ -100,7 +96,6 @@ class PendingProvider {
 
       for (final field in possibleFields) {
         if (data.containsKey(field) && data[field] != null) {
-          print('✅ وجدت حقل $field: ${data[field]}');
           return data[field];
         }
       }
@@ -108,7 +103,6 @@ class PendingProvider {
       // البحث في مصفوفة documents
       if (data.containsKey('documents') && data['documents'] is List) {
         final count = (data['documents'] as List).length;
-        print('✅ وجدت مصفوفة documents بطول: $count');
         return count;
       }
 
@@ -126,8 +120,6 @@ class PendingProvider {
         documentsCount = safeInt(countFromUserData);
       }
     }
-
-    print('🎯 القيمة النهائية لـ documentCount: $documentsCount');
 
     return PendingProvider(
       id: safeInt(json['id'] ?? json['user_id'] ?? 0),
@@ -151,7 +143,8 @@ class PendingProvider {
   String toString() {
     return 'PendingProvider{id: $id, name: "$name", businessName: "$businessName", documentCount: $documentCount}';
   }
-}// تحديث نموذج ProviderDocument أيضاً
+} // تحديث نموذج ProviderDocument أيضاً
+
 class ProviderDocument {
   final int id;
   final String type;
@@ -219,12 +212,18 @@ class ProviderDocument {
 
   String get documentTypeText {
     switch (documentType) {
-      case 'id_card': return 'بطاقة هوية';
-      case 'commercial_license': return 'سجل تجاري';
-      case 'tax_card': return 'بطاقة ضريبية';
-      case 'bank_statement': return 'كشف حساب بنكي';
-      case 'certificate': return 'شهادة مهنية';
-      default: return 'مستند آخر';
+      case 'id_card':
+        return 'بطاقة هوية';
+      case 'commercial_license':
+        return 'سجل تجاري';
+      case 'tax_card':
+        return 'بطاقة ضريبية';
+      case 'bank_statement':
+        return 'كشف حساب بنكي';
+      case 'certificate':
+        return 'شهادة مهنية';
+      default:
+        return 'مستند آخر';
     }
   }
 }

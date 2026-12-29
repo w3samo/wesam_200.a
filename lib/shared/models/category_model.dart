@@ -22,7 +22,10 @@ class CategoryModel extends Equatable {
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
     return CategoryModel(
       id: json['id'] ?? 0,
-      name: json['name']?.toString() ?? 'غير معروف', // ✅ تأكد أن name يكون string
+      name: json['name_ar']?.toString() ??
+          json['name']?.toString() ??
+          json['name_en']?.toString() ??
+          'غير معروف',
       description: json['description']?.toString(),
       icon: json['icon']?.toString(),
       tendersCount: json['tenders_count'] ?? json['tendersCount'] ?? 0,

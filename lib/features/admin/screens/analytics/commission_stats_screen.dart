@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/features/admin/services/admin_service.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 
 class CommissionStatsScreen extends StatefulWidget {
   const CommissionStatsScreen({super.key});
@@ -16,16 +21,12 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
   void initState() {
     super.initState();
     _viewModel = CommissionStatsViewModel();
-    _loadCommissionStats();
-  }
-  @override
-  void dispose() {
-    _viewModel.dispose();
-    super.dispose();
+    _loadCommissionStats(context);
   }
 
-  Future<void> _loadCommissionStats() async {
-    await _viewModel.loadCommissionStats();
+  Future<void> _loadCommissionStats(BuildContext context) async {
+    // âœ… ط¥ط¶ط§ظپط© context
+    await _viewModel.loadCommissionStats(context); // âœ… طھظ…ط±ظٹط± context
   }
 
   @override
@@ -33,71 +34,83 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
+        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
         appBar: AppBar(
-          title: const Text('إحصائيات العمولة'),
+          title: Text(AppStrings.commissionStats(context)), // âœ…
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
-              onPressed: () => _loadCommissionStats(),
+              onPressed: () => _loadCommissionStats(context),
+              tooltip: AppStrings.refresh(context), // âœ…
+            ),
+            IconButton(
+              icon: const Icon(Icons.logout),
+              onPressed: () => _confirmLogout(context),
+              tooltip: AppStrings.logout(context), // âœ…
             ),
           ],
         ),
-        body: Consumer<CommissionStatsViewModel>(
-          builder: (context, viewModel, child) {
-            if (viewModel.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
+        body: DashboardPageBackground(
+          maxWidth: 1200,
+          child: Consumer<CommissionStatsViewModel>(
+            builder: (context, viewModel, child) {
+              if (viewModel.isLoading) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-            if (viewModel.errorMessage != null) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error, size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    Text(
-                      viewModel.errorMessage!,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => _loadCommissionStats(),
-                      child: const Text('إعادة المحاولة'),
-                    ),
-                  ],
+              if (viewModel.errorMessage != null) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.error, size: 64, color: Colors.red),
+                      const SizedBox(height: 16),
+                      Text(
+                        viewModel.errorMessage!,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () => _loadCommissionStats(context),
+                        child: Text(AppStrings.retry(context)), // âœ…
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return RefreshIndicator(
+                onRefresh: () async => await _loadCommissionStats(context),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Summary Card
+                      _buildSummaryCard(viewModel),
+
+                      const SizedBox(height: 20),
+
+                      // Monthly Chart
+                      _buildMonthlyChart(viewModel),
+
+                      const SizedBox(height: 20),
+
+                      // Detailed Stats
+                      _buildDetailedStats(viewModel),
+
+                      const SizedBox(height: 20),
+
+                      // Current Month Stats
+                      if (viewModel.currentMonth != null &&
+                          viewModel.currentMonth!.isNotEmpty)
+                        _buildCurrentMonthCard(viewModel),
+                    ],
+                  ),
                 ),
               );
-            }
-
-            return RefreshIndicator(
-              onRefresh: () async => await _loadCommissionStats(),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Summary Card
-                    _buildSummaryCard(viewModel),
-
-                    const SizedBox(height: 20),
-
-                    // Monthly Chart
-                    _buildMonthlyChart(viewModel),
-
-                    const SizedBox(height: 20),
-
-                    // Detailed Stats
-                    _buildDetailedStats(viewModel),
-
-                    const SizedBox(height: 20),
-
-                    // Current Month Stats
-                    _buildCurrentMonthCard(viewModel),
-                  ],
-                ),
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -111,26 +124,26 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
       ),
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Colors.purple[800]!, Colors.purple[600]!],
+            colors: [AppColors.primaryDark, AppColors.primary],
           ),
           borderRadius: BorderRadius.circular(15),
         ),
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Text(
-              'إجمالي عمولة المنصة',
-              style: TextStyle(
+            Text(
+              AppStrings.totalPlatformCommission(context), // âœ…
+              style: const TextStyle(
                 fontSize: 16,
                 color: Colors.white70,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              '${viewModel.totalCommission.toStringAsFixed(2)} ₪',
+              '${viewModel.totalCommission.toStringAsFixed(2)} شيكل',
               style: const TextStyle(
                 fontSize: 36,
                 fontWeight: FontWeight.bold,
@@ -142,14 +155,16 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildStatItem(
-                  title: 'عمولة الشركات',
-                  value: '${viewModel.companyCommission.toStringAsFixed(2)} ₪',
+                  title: AppStrings.companyCommission(context), // âœ…
+                  value:
+                      '${viewModel.companyCommission.toStringAsFixed(2)} شيكل',
                   color: Colors.green[300]!,
                 ),
                 _buildStatItem(
-                  title: 'عمولة المزودين',
-                  value: '${viewModel.providerCommission.toStringAsFixed(2)} ₪',
-                  color: Colors.blue[300]!,
+                  title: AppStrings.providerCommission(context), // âœ…
+                  value:
+                      '${viewModel.providerCommission.toStringAsFixed(2)} شيكل',
+                  color: const Color(0xFF0F5392),
                 ),
               ],
             ),
@@ -197,10 +212,10 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
   Widget _buildMonthlyChart(CommissionStatsViewModel viewModel) {
     if (viewModel.monthlyStats.isEmpty) {
       return Card(
-        child: const Padding(
-          padding: EdgeInsets.all(20),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
           child: Center(
-            child: Text('لا توجد بيانات للعرض'),
+            child: Text(AppStrings.noDataAvailable(context)), // âœ…
           ),
         ),
       );
@@ -213,9 +228,9 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'الإيرادات الشهرية',
-              style: TextStyle(
+            Text(
+              AppStrings.monthlyRevenue(context), // âœ…
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
@@ -238,15 +253,19 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
     );
   }
 
-  Widget _buildMonthBar(Map<String, dynamic> stat, int index, List<Map<String, dynamic>> allStats) {
+  Widget _buildMonthBar(Map<String, dynamic> stat, int index,
+      List<Map<String, dynamic>> allStats) {
     // Find max value for scaling
     final maxCommission = allStats.fold<double>(
       0,
-          (max, s) => (s['total_commission'] ?? 0) > max ? (s['total_commission'] ?? 0) : max,
+      (max, s) {
+        final commission = _parseDouble(s['total_commission']);
+        return commission > max ? commission : max;
+      },
     );
 
-    final commission = stat['total_commission'] ?? 0;
-    final height = maxCommission > 0 ? (commission / maxCommission) * 150 : 0;
+    final commission = _parseDouble(stat['total_commission']);
+    maxCommission > 0 ? (commission / maxCommission) * 150 : 0;
 
     return Container(
       width: 60,
@@ -261,17 +280,17 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
           ),
           const SizedBox(height: 8),
           Container(
-            height: height,
+            height: 8,
             width: 40,
             decoration: BoxDecoration(
-              color: Colors.purple,
+              color: AppColors.primary,
               borderRadius: BorderRadius.circular(4),
             ),
             child: Center(
               child: RotatedBox(
                 quarterTurns: 3,
                 child: Text(
-                  '${commission.toStringAsFixed(0)} ₪',
+                  '${commission.toStringAsFixed(0)} شيكل',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
@@ -283,7 +302,7 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${commission.toStringAsFixed(0)} ₪',
+            '${commission.toStringAsFixed(0)} شيكل',
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
           ),
         ],
@@ -299,9 +318,9 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'تفاصيل العمولة',
-              style: TextStyle(
+            Text(
+              AppStrings.commissionDetails(context), // âœ…
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
@@ -317,6 +336,7 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
   }
 
   Widget _buildMonthStatItem(Map<String, dynamic> stat) {
+    final commission = _parseDouble(stat['total_commission']);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -328,9 +348,9 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
             ),
           ),
           Text(
-            '${(stat['total_commission'] ?? 0).toStringAsFixed(2)} ₪',
-            style: TextStyle(
-              color: Colors.purple,
+            '${commission.toStringAsFixed(2)} شيكل',
+            style: const TextStyle(
+              color: AppColors.primary,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -348,13 +368,13 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.today, color: Colors.green),
-                SizedBox(width: 8),
+                const Icon(Icons.today, color: Colors.green),
+                const SizedBox(width: 8),
                 Text(
-                  'الشهر الحالي',
-                  style: TextStyle(
+                  AppStrings.currentMonth(context), // âœ…
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.green,
@@ -363,10 +383,7 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            if (viewModel.currentMonth != null)
-              _buildCurrentMonthDetails(viewModel.currentMonth!)
-            else
-              const Text('لا توجد بيانات لهذا الشهر'),
+            _buildCurrentMonthDetails(viewModel.currentMonth!),
           ],
         ),
       ),
@@ -374,7 +391,7 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
   }
 
   Widget _buildCurrentMonthDetails(Map<String, dynamic> currentMonth) {
-    final commission = currentMonth['commission'] ?? 0;
+    final commission = _parseDouble(currentMonth['commission']);
     final totalTransactions = currentMonth['total_transactions'] ?? 0;
 
     return Column(
@@ -382,9 +399,9 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('الإيرادات:'),
+            Text(AppStrings.revenue(context)), // âœ…
             Text(
-              '$commission ₪',
+              '${commission.toStringAsFixed(2)} شيكل',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 color: Colors.green,
@@ -396,9 +413,9 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('عدد المعاملات:'),
+            Text(AppStrings.transactionsCount(context)), // âœ…
             Text(
-              '$totalTransactions',
+              totalTransactions.toString(),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
@@ -407,17 +424,70 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
     );
   }
 
+  // ط¯ط§ظ„ط© ظ…ط³ط§ط¹ط¯ط© ظ„طھط­ظˆظٹظ„ String ط¥ظ„ظ‰ double
+  double _parseDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value.replaceAll(',', '')) ?? 0.0;
+    }
+    return 0.0;
+  }
+
   String _getMonthName(dynamic month) {
     final monthNum = int.tryParse(month.toString()) ?? 1;
     final months = [
-      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+      AppStrings.january(context),
+      AppStrings.february(context),
+      AppStrings.march(context),
+      AppStrings.april(context),
+      AppStrings.may(context),
+      AppStrings.june(context),
+      AppStrings.july(context),
+      AppStrings.august(context),
+      AppStrings.september(context),
+      AppStrings.october(context),
+      AppStrings.november(context),
+      AppStrings.december(context)
     ];
-    return months[monthNum - 1];
+    return monthNum >= 1 && monthNum <= 12
+        ? months[monthNum - 1]
+        : AppStrings.unknown(context);
+  }
+
+  void _confirmLogout(BuildContext parentContext) {
+    showDialog(
+      context: parentContext,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppStrings.confirmLogout(parentContext)),
+        content: Text(AppStrings.confirmLogoutMessage(parentContext)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(AppStrings.cancel(parentContext)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await Storage().clearAll();
+              if (!parentContext.mounted) return;
+              parentContext.go('/login');
+            },
+            child: Text(
+              AppStrings.logout(parentContext),
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
+// ==========================
 // ViewModel for Commission Stats
+// ==========================
 class CommissionStatsViewModel extends ChangeNotifier {
   final AdminService _adminService = AdminService();
 
@@ -437,7 +507,7 @@ class CommissionStatsViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  Future<void> loadCommissionStats() async {
+  Future<void> loadCommissionStats(BuildContext context) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -446,30 +516,73 @@ class CommissionStatsViewModel extends ChangeNotifier {
       final response = await _adminService.getPlatformCommissionStats();
       if (response.success) {
         final data = response.data ?? {};
-        _totalCommission = double.tryParse(data['total_commission']?.toString() ?? '0') ?? 0.0;
-        _monthlyStats = List<Map<String, dynamic>>.from(
-          data['monthly_stats'] ?? [],
-        );
-        _currentMonth = data['current_month'] as Map<String, dynamic>?;
+
+        // طھط­ظˆظٹظ„ String ط¥ظ„ظ‰ double ط¨ط£ظ…ط§ظ†
+        _totalCommission = _parseDouble(data['total_commission']);
+
+        // ظ…ط¹ط§ظ„ط¬ط© monthly_stats
+        final rawMonthlyStats = data['monthly_stats'] ?? [];
+        _monthlyStats = [];
+
+        for (var stat in rawMonthlyStats) {
+          if (stat is Map<String, dynamic>) {
+            _monthlyStats.add({
+              'total_commission': _parseDouble(stat['total_commission']),
+              'company_commission': _parseDouble(stat['company_commission']),
+              'provider_commission': _parseDouble(stat['provider_commission']),
+              'total_transactions': stat['total_transactions'] ?? 0,
+              'month': stat['month'] ?? 1,
+              'year': stat['year'] ?? DateTime.now().year,
+            });
+          }
+        }
+
+        // ظ…ط¹ط§ظ„ط¬ط© current_month
+        final rawCurrentMonth = data['current_month'];
+        if (rawCurrentMonth is Map<String, dynamic>) {
+          _currentMonth = {
+            'commission': _parseDouble(rawCurrentMonth['commission']),
+            'total_transactions': rawCurrentMonth['total_transactions'] ?? 0,
+          };
+        }
 
         // Calculate company and provider commissions
         _companyCommission = _monthlyStats.fold(
           0.0,
-              (sum, stat) => sum + (double.tryParse(stat['company_commission']?.toString() ?? '0') ?? 0.0),
+          (sum, stat) => sum + (stat['company_commission'] as double),
         );
 
         _providerCommission = _monthlyStats.fold(
           0.0,
-              (sum, stat) => sum + (double.tryParse(stat['provider_commission']?.toString() ?? '0') ?? 0.0),
+          (sum, stat) => sum + (stat['provider_commission'] as double),
         );
       } else {
-        _errorMessage = response.message;
+        _errorMessage = response.message; // âœ…
       }
     } catch (e) {
-      _errorMessage = 'خطأ في الاتصال: $e';
+      if (!context.mounted) return;
+      _errorMessage = '${AppStrings.connectionError(context)}: $e'; // âœ…
     }
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  // ط¯ط§ظ„ط© ظ…ط³ط§ط¹ط¯ط© ظ„طھط­ظˆظٹظ„ String ط¥ظ„ظ‰ double
+  double _parseDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      // ط¥ط²ط§ظ„ط© ط£ظٹ ظپظˆط§طµظ„ ط£ظˆ ط±ظ…ظˆط² ط؛ظٹط± ظ…ط±ط؛ظˆط¨ط©
+      final cleanedValue = value
+          .toString()
+          .replaceAll(',', '')
+          .replaceAll('شيكل', '')
+          .replaceAll('\$', '')
+          .trim();
+      return double.tryParse(cleanedValue) ?? 0.0;
+    }
+    return 0.0;
   }
 }

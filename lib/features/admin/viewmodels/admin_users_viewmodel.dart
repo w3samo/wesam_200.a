@@ -6,7 +6,7 @@ import '../models/user_model.dart';
 class AdminUsersViewModel extends ChangeNotifier {
   final AdminService _adminService = AdminService();
 
-  List<AdminUser> _users = [];
+  final List<AdminUser> _users = [];
   bool _isLoading = false;
   bool _isLoadingDetails = false;
   String? _errorMessage;
@@ -58,8 +58,6 @@ class AdminUsersViewModel extends ChangeNotifier {
       _isLoadingDetails = true;
       notifyListeners();
 
-      print('🔄 جلب تفاصيل المستخدم: $userId');
-
       final response = await _adminService.getUserDetails(userId);
 
       if (response.success && response.data != null) {
@@ -67,17 +65,11 @@ class AdminUsersViewModel extends ChangeNotifier {
         final index = _users.indexWhere((user) => user.id == userId);
         if (index != -1) {
           _users[index] = response.data!;
-          print('✅ تم تحديث بيانات المستخدم: ${response.data!.name}');
-          print('📊 عدد المناقصات: ${response.data!.tenderCount}');
-          print('📊 عدد العروض: ${response.data!.bidCount}');
           notifyListeners();
         }
-      } else {
-        print('❌ فشل في جلب تفاصيل المستخدم: ${response.message}');
-      }
+      } else {}
     } catch (e) {
       _errorMessage = 'فشل في تحميل تفاصيل المستخدم';
-      print('💥 Error loading user details: $e');
     } finally {
       _isLoadingDetails = false;
       notifyListeners();

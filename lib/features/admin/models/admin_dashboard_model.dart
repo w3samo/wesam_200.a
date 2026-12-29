@@ -49,8 +49,6 @@ class AdminDashboardStats {
   });
 
   factory AdminDashboardStats.fromJson(Map<String, dynamic> json) {
-    print('📊 JSON المستلم في fromJson: $json');
-
     // البيانات تأتي بهذا الشكل:
     // stats: {
     //   users: { total: 3, companies: 1, providers: 1, admins: 1 },
@@ -100,7 +98,8 @@ class AdminDashboardStats {
       pendingFinancial: json['pending_financial'] ?? 0,
       pendingProviders: json['pending_providers'] ?? 0,
       certifiedProviders: 0,
-      platformRevenue: double.tryParse((json['platform_revenue'] ?? 0).toString()) ?? 0.0,
+      platformRevenue:
+          double.tryParse((json['platform_revenue'] ?? 0).toString()) ?? 0.0,
     );
   }
 }

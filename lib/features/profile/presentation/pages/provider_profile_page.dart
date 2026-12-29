@@ -1,13 +1,16 @@
-// lib/features/profile/presentation/pages/provider_profile_page.dart
 import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/provider_service.dart';
 import 'package:tenders_platform/core/services/profile_service.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
-
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
 import '../../../../core/services/user_switch_service.dart';
 
 class ProviderProfilePage extends StatefulWidget {
@@ -22,215 +25,226 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
   final ProviderService _providerService = ProviderService();
   final Storage _storage = Storage();
   final UserSwitchService _userSwitchService = UserSwitchService();
-  bool _isSwitching = false;
-  Map<String, dynamic>? _switchRequest;
-  // بيانات المستخدم
+
+  // === البيانات ===
   Map<String, dynamic>? _userData;
   Map<String, dynamic>? _profileData;
   Map<String, dynamic>? _statsData;
+  List<Map<String, dynamic>> _documents = [];
 
-  // حالة التحميل
+  // === الحقول ===
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _companyController = TextEditingController();
+  final TextEditingController _bioController = TextEditingController();
+  final TextEditingController _websiteController = TextEditingController();
+  final TextEditingController _addressController = TextEditingController();
+  final TextEditingController _documentNotesController =
+      TextEditingController();
+
+  // === الحالات ===
   bool _isLoading = true;
   bool _isUpdating = false;
   bool _isLoadingStats = false;
+  bool _isUploadingDocument = false;
+  bool _isSwitching = false;
+  bool _isCertificationRequested = false;
   String? _errorMessage;
+  String? _selectedDocumentType;
+  Timer? _statsRefreshTimer;
 
-  // تأكد من وجود Storage
-  // حقول النموذج
-  final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _companyController = TextEditingController();
-  final _bioController = TextEditingController();
-  final _websiteController = TextEditingController();
-  final _addressController = TextEditingController();
+  // === أنواع المستندات ===
+  // في أعلى الملف، بعد الـ State وقبل initState، عدل تعريف _documentTypes
+  final List<Map<String, String>> _documentTypes = [
+    {'value': 'id_card', 'label': 'بطاقة هوية'}, // استخدام نصوص عربية مؤقتاً
+    {'value': 'trade_license', 'label': 'رخصة تجارية'},
+    {'value': 'tax_card', 'label': 'بطاقة ضريبية'},
+    {'value': 'commercial_register', 'label': 'سجل تجاري'},
+    {'value': 'other', 'label': 'وثيقة أخرى'},
+  ];
 
   @override
   void initState() {
     super.initState();
     _loadProfileData();
     _checkSwitchStatus();
-  }
-// دالة للتحقق من حالة التحويل
-  Future<void> _checkSwitchStatus() async {
-    try {
-      final status = await _userSwitchService.checkSwitchRequestStatus();
-      if (status['success'] == true && status['has_request'] == true) {
-        setState(() {
-          _switchRequest = status['request_data'];
-        });
-      }
-    } catch (e) {
-      print('❌ خطأ في التحقق من حالة التحويل: $e');
-    }
+    _startStatsAutoRefresh();
   }
 
-  // دالة لتحويل نوع المستخدم
-
-  // أضف هذا الويدجت في buildEditFormSection أو في مكان مناسب:
-  Future<Widget> _buildSwitchUserTypeSection() async {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.orange.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.orange.withOpacity(0.3)),
-      ),
-      child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-      Row(
-      children: [
-      Icon(Icons.switch_account, color: Colors.orange),
-      const SizedBox(width: 10),
-      const Text(
-        'تحويل نوع الحساب',
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 16,
-          color: Colors.orange,
-        ),
-      ),
-      ],
-    ),
-    const SizedBox(height: 10),
-    const Text(
-    'يمكنك تحويل حسابك من مزود خدمة إلى طالب خدمة والعكس',
-    style: TextStyle(
-    color: Colors.orange,
-    fontSize: 14,
-    ),
-    ),
-    const SizedBox(height: 15),
-
-    if (_switchRequest != null)
-    Container(
-    padding: const EdgeInsets.all(12),
-    margin: const EdgeInsets.only(bottom: 10),
-    decoration: BoxDecoration(
-    color: Colors.blue.withOpacity(0.1),
-    borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: Colors.blue.withOpacity(0.3)),
-    ),
-    child: Row(
-    children: [
-    Icon(Icons.pending_actions, color: Colors.blue),
-    const SizedBox(width: 10),
-    Expanded(
-    child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-    Text(
-    'طلب تحويل قيد المراجعة',
-    style: TextStyle(
-    fontWeight: FontWeight.bold,
-    color: Colors.blue,
-    ),
-    ),
-    Text(
-    'الحالة: ${_switchRequest?['status'] ?? 'قيد الانتظار'}',
-    style: TextStyle(
-    fontSize: 12,
-    color: Colors.blue,
-    ),
-    ),
-    ],
-    ),
-    ),
-    TextButton(
-    onPressed: () {
-    // إلغاء الطلب
-    _cancelSwitchRequest();
-    },
-    child: const Text(
-    'إلغاء',
-    style: TextStyle(color: Colors.red),
-    ),
-    ),
-    ],
-    ),
-    ),
-
-    ElevatedButton.icon(
-    onPressed: _isSwitching ? null : _switchUserType,
-    icon: Icon(
-    _isSwitching ? Icons.hourglass_empty : Icons.switch_account,
-    ),
-    label: _isSwitching
-    ? const Text('جاري التحويل...')
-        : const Text('التحول إلى طالب خدمة'),
-    style: ElevatedButton.styleFrom(
-    backgroundColor: Colors.orange,
-    foregroundColor: Colors.white,
-    minimumSize: const Size(double.infinity, 50),
-    shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(10),
-    ),
-    ),
-    ),
-
-    const SizedBox(height: 10),
-
-    if (await _storage.isSwitchedUser())
-    OutlinedButton.icon(
-    onPressed: () async {
-    final result = await _userSwitchService.revertToOriginalType();
-    if (result['success'] == true && mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-    content: Text(result['message']),
-    backgroundColor: AppColors.success,
-    ),
-    );
-    context.go('/provider/dashboard');
-    }
-    },
-    icon: const Icon(Icons.reply),
-    label: const Text('العودة إلى النوع الأصلي'),
-    style: OutlinedButton.styleFrom(
-    minimumSize: const Size(double.infinity, 50),
-    side: const BorderSide(color: Colors.orange),
-    shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(10),
-    ),
-    ),
-    ),
-    ],
-    ),
-    );
-  }
-
-  // دالة لإلغاء طلب التحويل
-  Future<void> _cancelSwitchRequest() async {
-    try {
-      await _storage.clearSwitchRequest();
-      setState(() {
-        _switchRequest = null;
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم إلغاء طلب التحويل'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
-    } catch (e) {
-      print('❌ خطأ في إلغاء طلب التحويل: $e');
-    }
-  }
   @override
   void dispose() {
+    _statsRefreshTimer?.cancel();
     _nameController.dispose();
     _phoneController.dispose();
     _companyController.dispose();
     _bioController.dispose();
     _websiteController.dispose();
     _addressController.dispose();
+    _documentNotesController.dispose();
     super.dispose();
   }
 
+  // === دالة رفع المستندات الموحدة ===
+  Future<void> _uploadDocument() async {
+    if (_selectedDocumentType == null) {
+      _showError(AppStrings.selectDocumentType(context)); // ✅
+      return;
+    }
+
+    setState(() {
+      _isUploadingDocument = true;
+    });
+
+    try {
+      // === طريقة موحدة تعمل على جميع المنصات ===
+      final filePickerResult = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        allowMultiple: false,
+        withData: true, // ⭐ هذا الأهم - يجلب الـ bytes مباشرة
+      );
+
+      if (filePickerResult == null || filePickerResult.files.isEmpty) {
+        setState(() {
+          _isUploadingDocument = false;
+        });
+        return;
+      }
+
+      final pickedFile = filePickerResult.files.single;
+
+      // ⭐ التحقق من وجود الـ bytes (المهم للـ Web)
+      if (pickedFile.bytes == null) {
+        if (!mounted) return;
+        throw Exception(AppStrings.cannotReadFile(context)); // ✅
+      }
+
+      // ⭐ التحقق من حجم الملف (5MB كحد أقصى)
+      if (pickedFile.bytes!.length > 5 * 1024 * 1024) {
+        if (!mounted) return;
+        _showError(AppStrings.fileTooLarge(context)); // ✅
+        setState(() {
+          _isUploadingDocument = false;
+        });
+        return;
+      }
+
+      // ⭐ طريقة واحدة تعمل على جميع المنصات - استخدام الـ bytes فقط
+      final formData = FormData.fromMap({
+        'document_type': _selectedDocumentType,
+        'notes': _documentNotesController.text.trim(),
+      });
+
+      // ⭐ إضافة الملف باستخدام الـ bytes فقط
+      formData.files.add(MapEntry(
+        'file',
+        MultipartFile.fromBytes(
+          pickedFile.bytes!, // ⭐ هذا يعمل على جميع المنصات
+          filename: pickedFile.name,
+        ),
+      ));
+
+      if (!mounted) return;
+      // إظهار رسالة التحميل
+      _showLoadingMessage(AppStrings.uploadingFile(context)); // ✅
+
+      // رفع الملف
+      final uploadResult = await _providerService.uploadDocument(formData);
+
+      if (!mounted) return;
+      // إخفاء رسالة التحميل
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+      if (uploadResult['success'] == true) {
+        await _loadDocuments();
+        _documentNotesController.clear();
+        _selectedDocumentType = null;
+
+        if (!mounted) return;
+        _showSuccess(uploadResult['message'] ??
+            AppStrings.documentUploaded(context)); // ✅
+      } else {
+        if (!mounted) return;
+        throw Exception(uploadResult['message'] ??
+            AppStrings.documentUploadFailed(context)); // ✅
+      }
+    } catch (e) {
+      String errorMessage = _getErrorMessage(e);
+      _showError(errorMessage);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingDocument = false;
+        });
+      }
+    }
+  }
+
+  // === دوال مساعدة للرسائل ===
+  void _showError(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _showSuccess(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _showLoadingMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const CircularProgressIndicator(
+                color: Colors.white, strokeWidth: 2),
+            const SizedBox(width: 12),
+            Text(message),
+          ],
+        ),
+        backgroundColor: const Color(0xFF0F5392),
+        duration: const Duration(seconds: 30),
+      ),
+    );
+  }
+
+  String _getErrorMessage(dynamic e) {
+    final error = e.toString();
+
+    if (error.contains('path') || error.contains('bytes')) {
+      return AppStrings.fileReadError(context); // ✅
+    } else if (error.contains('size') || error.contains('5')) {
+      return AppStrings.fileTooLarge(context); // ✅
+    } else if (error.contains('type') || error.contains('extension')) {
+      return AppStrings.fileTypeNotAllowed(context); // ✅
+    } else if (error.contains('timeout') || error.contains('Timeout')) {
+      return AppStrings.timeoutError(context); // ✅
+    } else if (error.contains('connection') || error.contains('Connection')) {
+      return AppStrings.connectionError(context); // ✅
+    } else if (error.contains('SocketException')) {
+      return AppStrings.serverError(context); // ✅
+    }
+
+    return '${AppStrings.uploadFailed(context)}: ${error.split(':').first}'; // ✅
+  }
+
+  // === باقي الدوال كما هي بدون تغيير ===
   Future<void> _loadProfileData() async {
     if (!mounted) return;
 
@@ -240,49 +254,60 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
     });
 
     try {
-      print('🔍 بدء تحميل بيانات البروفايل...');
-
       // جلب بيانات المستخدم من التخزين المحلي
       final userDataString = await _storage.getUserData();
       if (userDataString != null) {
         _userData = jsonDecode(userDataString);
-        print('📱 بيانات المستخدم المحلية: ${_userData?['name']}');
       }
 
       // جلب بيانات البروفايل من الخادم
-      print('🌐 جلب بيانات البروفايل من السيرفر...');
       _profileData = await _profileService.getProviderProfile();
-      print('✅ تم جلب بيانات البروفايل');
 
       // جلب الإحصائيات
       await _loadStatsData();
 
+      // جلب المستندات
+      await _loadDocuments();
+
       // تعبئة الحقول
       if (_profileData != null) {
-        _nameController.text = _profileData!['name'] ?? _userData?['name'] ?? '';
-        _phoneController.text = _profileData!['phone'] ?? _userData?['phone'] ?? '';
-        _companyController.text = _profileData!['company_name'] ?? _profileData!['business_name'] ?? '';
+        _nameController.text =
+            _profileData!['name'] ?? _userData?['name'] ?? '';
+        _phoneController.text =
+            _profileData!['phone'] ?? _userData?['phone'] ?? '';
+        _companyController.text = _profileData!['company_name'] ??
+            _profileData!['business_name'] ??
+            '';
         _bioController.text = _profileData!['bio'] ?? '';
         _websiteController.text = _profileData!['website'] ?? '';
         _addressController.text = _profileData!['address'] ?? '';
       }
 
+      // التحقق من حالة طلب التوثيق
+      _isCertificationRequested =
+          _profileData?['certification_status'] == 'pending' ||
+              _profileData?['certification_status'] == 'under_review';
+
       if (mounted) {
         setState(() {
           _isLoading = false;
         });
       }
-
-      print('✅ تم تحميل جميع البيانات بنجاح');
     } catch (e) {
-      print('❌ خطأ في تحميل بيانات البروفايل: $e');
-
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'فشل في تحميل بيانات البروفايل: $e';
+          _errorMessage = AppStrings.profileLoadFailed(context); // ✅
         });
       }
+    }
+  }
+
+  Future<void> _loadDocuments() async {
+    try {
+      _documents = await _providerService.getMyDocuments();
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
     }
   }
 
@@ -294,19 +319,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
     });
 
     try {
-      print('📊 جلب الإحصائيات...');
-
-      // استخدام ProviderService بدلاً من ProfileService
       _statsData = await _providerService.getProfileStats();
-
-      print('✅ تم جلب الإحصائيات');
-      print('📈 بيانات الإحصائيات:');
-      print('  - العروض النشطة: ${_statsData?['activeBids']}');
-      print('  - العروض الرابحة: ${_statsData?['wonBids']}');
-      print('  - المناقصات المتاحة: ${_statsData?['availableTenders']}');
-      print('  - إجمالي الأرباح: ${_statsData?['totalEarnings']}');
-      print('  - عدد الوثائق: ${_statsData?['documentsCount']}');
-      print('  - موثق: ${_statsData?['certified']}');
 
       if (mounted) {
         setState(() {
@@ -314,14 +327,20 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
         });
       }
     } catch (e) {
-      print('❌ خطأ في جلب الإحصائيات: $e');
-
       if (mounted) {
         setState(() {
           _isLoadingStats = false;
         });
       }
     }
+  }
+
+  void _startStatsAutoRefresh() {
+    _statsRefreshTimer?.cancel();
+    _statsRefreshTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (!mounted || _isLoadingStats || _isLoading) return;
+      _loadStatsData();
+    });
   }
 
   Future<void> _updateProfile() async {
@@ -356,19 +375,12 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
       await _loadProfileData();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تحديث الملف الشخصي بنجاح'),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        _showSuccess(AppStrings.profileUpdated(context)); // ✅
       }
     } catch (e) {
-      print('❌ خطأ في تحديث البروفايل: $e');
-
       if (mounted) {
         setState(() {
-          _errorMessage = 'فشل في تحديث الملف الشخصي';
+          _errorMessage = AppStrings.profileUpdateFailed(context); // ✅
         });
       }
     } finally {
@@ -382,153 +394,273 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
 
   bool _validateForm() {
     if (_nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('الاسم مطلوب'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      _showError(AppStrings.nameRequired(context)); // ✅
       return false;
     }
 
     if (_phoneController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('رقم الهاتف مطلوب'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      _showError(AppStrings.phoneRequired(context)); // ✅
       return false;
     }
 
     return true;
   }
 
-  Future<void> _logout() async {
-    try {
-      await _storage.clearUserData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تسجيل الخروج بنجاح'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-        context.go('/login');
-      }
-    } catch (e) {
-      print('Logout error: $e');
+  Future<void> _requestCertification() async {
+    if (_documents.length < 2) {
+      _showError(AppStrings.documentsRequired(context)); // ✅
+      return;
     }
-  }
 
-  Future<void> _changePassword() async {
-    showDialog(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تغيير كلمة المرور'),
+        title: Text(AppStrings.requestCertification(context)), // ✅
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'كلمة المرور الحالية',
-                prefixIcon: Icon(Icons.lock),
+            Text(AppStrings.confirmCertificationRequest(context)), // ✅
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F5392).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
               ),
-              obscureText: true,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'كلمة المرور الجديدة',
-                prefixIcon: Icon(Icons.lock_outline),
+              child: Column(
+                children: [
+                  Text(
+                    AppStrings.uploadedDocuments(context), // ✅
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    '${_documents.length} ${AppStrings.documents(context)}', // ✅
+                    style: TextStyle(
+                      color:
+                          _documents.length >= 2 ? Colors.green : Colors.orange,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
-              obscureText: true,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'تأكيد كلمة المرور الجديدة',
-                prefixIcon: Icon(Icons.lock_reset),
-              ),
-              obscureText: true,
             ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(AppStrings.cancel(context)), // ✅
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('تم طلب تغيير كلمة المرور'),
-                  backgroundColor: AppColors.success,
-                ),
-              );
-            },
-            child: const Text('تغيير'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppStrings.sendRequest(context)), // ✅
           ),
         ],
       ),
     );
+
+    if (confirmed != true) return;
+
+    try {
+      await _providerService.requestCertification();
+
+      setState(() {
+        _isCertificationRequested = true;
+      });
+
+      if (!mounted) return;
+      _showSuccess(AppStrings.certificationRequestSent(context)); // ✅
+    } catch (e) {
+      if (!mounted) return;
+      _showError('${AppStrings.requestFailed(context)}: $e'); // ✅
+    }
   }
 
-  Future<void> _uploadDocument() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('ميزة رفع المستندات قيد التطوير'),
-        backgroundColor: AppColors.info,
+  Future<void> _deleteDocument(int documentId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(AppStrings.deleteDocument(context)), // ✅
+        content: Text(AppStrings.confirmDeleteDocument(context)), // ✅
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(AppStrings.cancel(context)), // ✅
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppStrings.delete(context)), // ✅
+          ),
+        ],
       ),
     );
+
+    if (confirmed != true) return;
+
+    try {
+      await _providerService.deleteDocument(documentId);
+      await _loadDocuments();
+
+      if (!mounted) return;
+      _showSuccess(AppStrings.documentDeleted(context)); // ✅
+    } catch (e) {
+      if (!mounted) return;
+      _showError('${AppStrings.deleteFailed(context)}: $e'); // ✅
+    }
   }
 
+  // === دوال تحويل نوع المستخدم ===
+  Future<void> _checkSwitchStatus() async {
+    try {
+      final status = await _userSwitchService.checkSwitchRequestStatus();
+      if (status['success'] == true && status['has_request'] == true) {
+        setState(() {});
+      }
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
+    }
+  }
+
+  Future<void> _switchUserType() async {
+    if (_isSwitching) return;
+
+    setState(() {
+      _isSwitching = true;
+    });
+
+    try {
+      final result = await _userSwitchService.switchUserTypeDirectly('company');
+
+      if (result['success'] == true) {
+        if (mounted) {
+          _showSuccess(result['message']);
+          setState(() {});
+
+          Future.delayed(const Duration(seconds: 2), () {
+            if (mounted) {
+              context.go('/company/dashboard');
+            }
+          });
+        }
+      } else {
+        throw Exception(result['message']);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showError('${AppStrings.switchFailed(context)}: $e'); // ✅
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSwitching = false;
+        });
+      }
+    }
+  }
+
+  // === تسجيل الخروج ===
+  Future<void> _logout() async {
+    try {
+      await _storage.clearUserData();
+      if (mounted) {
+        _showSuccess(AppStrings.logoutSuccess(context)); // ✅
+        context.go('/login');
+      }
+    } catch (e) {
+      // Best-effort: failure is intentionally ignored here.
+    }
+  }
+
+  // === بناء الواجهة ===
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF4F8FC),
       appBar: CustomAppBar(
-        title: 'الملف الشخصي',
+        title: AppStrings.providerProfile(context), // ✅
         showBackButton: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.logout, color: AppColors.error),
             onPressed: _logout,
-            tooltip: 'تسجيل الخروج',
+            tooltip: AppStrings.logout(context), // ✅
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-        onRefresh: _loadProfileData,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // معلومات الحساب
-              _buildAccountInfoSection(),
-              const SizedBox(height: 24),
-
-              // الإحصائيات
-              _buildStatsSection(),
-
-              const SizedBox(height: 24),
-
-              // نموذج التعديل
-              _buildEditFormSection(),
-
-              const SizedBox(height: 40),
-            ],
+      body: Stack(
+        children: [
+          Positioned(
+            top: -120,
+            right: -70,
+            child: Container(
+              width: 280,
+              height: 280,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primary.withValues(alpha: 0.10),
+              ),
+            ),
           ),
-        ),
+          Positioned(
+            bottom: -140,
+            left: -80,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.secondary.withValues(alpha: 0.10),
+              ),
+            ),
+          ),
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: _loadProfileData,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1080),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildAccountInfoSection(),
+                              const SizedBox(height: 24),
+                              _buildStatsSection(),
+                              const SizedBox(height: 24),
+                              _buildDocumentsSection(),
+                              const SizedBox(height: 24),
+                              _buildEditFormSection(),
+                              const SizedBox(height: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ],
       ),
     );
   }
 
+  // === باقي دوال بناء الواجهة كما هي ===
   Widget _buildAccountInfoSection() {
     return Card(
       elevation: 2,
@@ -548,7 +680,8 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _userData?['name'] ?? 'مورد محترم',
+                        _userData?['name'] ??
+                            AppStrings.respectedProvider(context), // ✅
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -558,7 +691,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                       const SizedBox(height: 4),
                       Text(
                         _userData?['email'] ?? '',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
                           color: AppColors.gray,
                         ),
@@ -572,12 +705,12 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.1),
+                              color: AppColors.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              'مزود خدمة',
-                              style: TextStyle(
+                              AppStrings.provider(context), // ✅
+                              style: const TextStyle(
                                 color: AppColors.primary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -585,25 +718,65 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          if (_statsData?['certified'] == true)
+                          // ✅ أيقونة التوثيق
+                          if (_userData?['is_verified'] == true ||
+                              _userData?['is_verified'] == 1 ||
+                              _profileData?['is_verified'] == true)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.success.withOpacity(0.1),
+                                color: AppColors.success.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.verified, size: 12, color: AppColors.success),
+                                  const Icon(
+                                    Icons.verified,
+                                    size: 14,
+                                    color: AppColors.success,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'موثق',
-                                    style: TextStyle(
+                                    AppStrings.certified(context),
+                                    style: const TextStyle(
                                       color: AppColors.success,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          // إذا كان هناك طلب توثيق قيد المراجعة
+                          if ((_userData?['is_verified'] == false ||
+                                  _userData?['is_verified'] == 0) &&
+                              _isCertificationRequested)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.access_time,
+                                    size: 14,
+                                    color: Colors.orange,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    AppStrings.pendingReviewProvider(context),
+                                    style: const TextStyle(
+                                      color: Colors.orange,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -621,9 +794,9 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                   height: 80,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: AppColors.primary.withValues(alpha: 0.1),
                     border: Border.all(
-                      color: AppColors.primary.withOpacity(0.3),
+                      color: AppColors.primary.withValues(alpha: 0.3),
                       width: 2,
                     ),
                   ),
@@ -635,46 +808,45 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                 ),
               ],
             ),
-
             const SizedBox(height: 20),
-
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildInfoItem(
                   Icons.phone,
-                  _userData?['phone'] ?? 'غير متوفر',
+                  _userData?['phone'] ?? AppStrings.notAvailable(context), // ✅
                 ),
                 const SizedBox(height: 12),
-                if (_profileData?['company_name'] != null && _profileData!['company_name'].isNotEmpty)
+                if (_profileData?['company_name'] != null &&
+                    _profileData!['company_name'].isNotEmpty)
                   _buildInfoItem(
                     Icons.business,
                     _profileData!['company_name'],
                   ),
                 const SizedBox(height: 12),
-                if (_profileData?['address'] != null && _profileData!['address'].isNotEmpty)
+                if (_profileData?['address'] != null &&
+                    _profileData!['address'].isNotEmpty)
                   _buildInfoItem(
                     Icons.location_on,
                     _profileData!['address'],
                   ),
                 const SizedBox(height: 12),
-                if (_profileData?['website'] != null && _profileData!['website'].isNotEmpty)
+                if (_profileData?['website'] != null &&
+                    _profileData!['website'].isNotEmpty)
                   _buildInfoItem(
                     Icons.language,
                     _profileData!['website'],
                   ),
               ],
             ),
-
             const SizedBox(height: 20),
-
             if (_profileData?['bio'] != null && _profileData!['bio'].isNotEmpty)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'نبذة عني:',
-                    style: TextStyle(
+                  Text(
+                    AppStrings.aboutMe(context), // ✅
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
@@ -682,7 +854,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                   const SizedBox(height: 8),
                   Text(
                     _profileData!['bio'],
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppColors.darkGray,
                       fontSize: 14,
                       height: 1.5,
@@ -705,7 +877,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.darkGray,
               fontSize: 14,
             ),
@@ -716,15 +888,56 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
   }
 
   Widget _buildStatsSection() {
+    final statsCards = <Widget>[
+      _buildStatCard(
+        title: AppStrings.activeBids(context), // ✅
+        value: (_statsData?['activeBids'] ?? 0).toString(),
+        icon: Icons.assignment_turned_in_outlined,
+        color: AppColors.primary,
+      ),
+      _buildStatCard(
+        title: AppStrings.wonBids(context), // ✅
+        value: (_statsData?['wonBids'] ?? 0).toString(),
+        icon: Icons.emoji_events_outlined,
+        color: AppColors.success,
+      ),
+      _buildStatCard(
+        title: AppStrings.availableTenders(context), // ✅
+        value: (_statsData?['availableTenders'] ?? 0).toString(),
+        icon: Icons.list_alt_outlined,
+        color: AppColors.secondary,
+      ),
+      _buildStatCard(
+        title: AppStrings.totalEarnings(context), // ✅
+        value:
+            '${(_statsData?['totalEarnings'] ?? 0.0).toStringAsFixed(0)} شيكل',
+        icon: Icons.attach_money_outlined,
+        color: AppColors.info,
+      ),
+      if (_statsData?['bidsCount'] != null)
+        _buildStatCard(
+          title: AppStrings.totalBids(context), // ✅
+          value: (_statsData?['bidsCount'] ?? 0).toString(),
+          icon: Icons.request_quote_outlined,
+          color: AppColors.warning,
+        ),
+      _buildStatCard(
+        title: AppStrings.documents(context), // ✅
+        value: '${_documents.length}',
+        icon: Icons.description_outlined,
+        color: AppColors.primaryLight,
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'إحصائيات الحساب',
-              style: TextStyle(
+            Text(
+              AppStrings.accountStats(context), // ✅
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,
@@ -736,95 +949,66 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                 Icons.refresh,
                 color: _isLoadingStats ? AppColors.gray : AppColors.primary,
               ),
-              tooltip: 'تحديث الإحصائيات',
+              tooltip: AppStrings.refreshStats(context), // ✅
             ),
           ],
         ),
         const SizedBox(height: 12),
-
         if (_isLoadingStats)
-          Container(
+          DashboardSurfaceCard(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.lightGray),
-            ),
-            child: const Center(
+            child: Center(
               child: Column(
                 children: [
-                  SizedBox(
+                  const SizedBox(
                     width: 30,
                     height: 30,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  SizedBox(height: 12),
-                  Text('جاري تحميل الإحصائيات...'),
+                  const SizedBox(height: 12),
+                  Text(AppStrings.loadingStats(context)), // ✅
                 ],
               ),
             ),
           )
         else if (_statsData != null)
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.3,
-            children: [
-              _buildStatCard(
-                title: 'عروض نشطة',
-                value: (_statsData?['activeBids'] ?? 0).toString(),
-                icon: Icons.assignment_turned_in_outlined,
-                color: AppColors.primary,
-              ),
-              _buildStatCard(
-                title: 'عروض ربحتها',
-                value: (_statsData?['wonBids'] ?? 0).toString(),
-                icon: Icons.emoji_events_outlined,
-                color: AppColors.success,
-              ),
-              _buildStatCard(
-                title: 'مناقصات متاحة',
-                value: (_statsData?['availableTenders'] ?? 0).toString(),
-                icon: Icons.list_alt_outlined,
-                color: AppColors.secondary,
-              ),
-              _buildStatCard(
-                title: 'إجمالي الأرباح',
-                value: '${(_statsData?['totalEarnings'] ?? 0.0).toStringAsFixed(0)} ₪',
-                icon: Icons.attach_money_outlined,
-                color: AppColors.info,
-              ),
-              if (_statsData?['bidsCount'] != null)
-                _buildStatCard(
-                  title: 'إجمالي العروض',
-                  value: (_statsData?['bidsCount'] ?? 0).toString(),
-                  icon: Icons.request_quote_outlined,
-                  color: AppColors.warning,
-                ),
-              if (_statsData?['documentsCount'] != null)
-                _buildStatCard(
-                  title: 'الوثائق',
-                  value: (_statsData?['documentsCount'] ?? 0).toString(),
-                  icon: Icons.description_outlined,
-                  color: AppColors.primaryLight,
-                ),
-            ],
+          DashboardSurfaceCard(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final crossAxisCount = width >= 980
+                    ? 3
+                    : width >= 640
+                        ? 2
+                        : 1;
+                final ratio = width >= 980
+                    ? 2.0
+                    : width >= 640
+                        ? 1.8
+                        : 2.4;
+
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: statsCards.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: ratio,
+                  ),
+                  itemBuilder: (context, index) => statsCards[index],
+                );
+              },
+            ),
           )
         else
-          Container(
+          DashboardSurfaceCard(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.lightGray),
-            ),
-            child: const Center(
+            child: Center(
               child: Text(
-                'لا توجد بيانات إحصائية متاحة',
-                style: TextStyle(color: AppColors.gray),
+                AppStrings.noStatsAvailable(context), // ✅
+                style: const TextStyle(color: AppColors.gray),
               ),
             ),
           ),
@@ -841,66 +1025,383 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.18)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: color.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
-          border: Border.all(
-            color: color.withOpacity(0.1),
-            width: 1,
-          ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: color.withOpacity(0.2),
-                    width: 1.5,
-                  ),
-                ),
-                child: Icon(icon, size: 20, color: color),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
               ),
-              const SizedBox(height: 8),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
+              child: Icon(icon, size: 20, color: color),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: color,
               ),
-              const SizedBox(height: 4),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.gray,
-                  fontWeight: FontWeight.w500,
-                ),
-                maxLines: 2,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.gray,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Widget _buildDocumentsSection() {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  AppStrings.documentsAndCertificates(context), // ✅
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (_documents.isNotEmpty)
+                  Text(
+                    '${_documents.length} ${AppStrings.documents(context)}', // ✅
+                    style: TextStyle(
+                      color:
+                          _documents.length >= 2 ? Colors.green : Colors.orange,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            Text(
+              AppStrings.uploadRequiredDocuments(context), // ✅
+              style: const TextStyle(color: Colors.grey, fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+
+            // اختيار نوع الوثيقة
+            // في _buildDocumentsSection، عند بناء الـ Dropdown
+            DropdownButtonFormField<String>(
+              value: _selectedDocumentType,
+              decoration: InputDecoration(
+                labelText: AppStrings.documentType(context), // ✅
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: 'id_card',
+                  child: Text(AppStrings.idCard(context)),
+                ),
+                DropdownMenuItem(
+                  value: 'trade_license',
+                  child: Text(AppStrings.tradeLicense(context)),
+                ),
+                DropdownMenuItem(
+                  value: 'tax_card',
+                  child: Text(AppStrings.taxCard(context)),
+                ),
+                DropdownMenuItem(
+                  value: 'commercial_register',
+                  child: Text(AppStrings.commercialRegister(context)),
+                ),
+                DropdownMenuItem(
+                  value: 'other',
+                  child: Text(AppStrings.otherDocument(context)),
+                ),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedDocumentType = value;
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+
+            // ملاحظات الوثيقة
+            TextFormField(
+              controller: _documentNotesController,
+              decoration: InputDecoration(
+                labelText: AppStrings.documentNotes(context), // ✅
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 16),
+
+            // زر رفع المستند
+            ElevatedButton.icon(
+              icon: _isUploadingDocument
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file),
+              label: Text(_isUploadingDocument
+                  ? AppStrings.uploading(context)
+                  : AppStrings.uploadDocument(context)), // ✅
+              onPressed: _isUploadingDocument ? null : _uploadDocument,
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
+                backgroundColor: const Color(0xFF0F5392),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // قائمة المستندات المرفوعة
+            if (_documents.isNotEmpty) ...[
+              Text(
+                AppStrings.uploadedDocuments(context), // ✅
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              ..._documents
+                  .map((document) => _buildDocumentItem(document))
+                  .toList(),
+              const SizedBox(height: 20),
+            ],
+
+            // زر طلب التوثيق
+            if (_documents.isNotEmpty && !_isCertificationRequested)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border:
+                      Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.verified, color: Colors.green),
+                        const SizedBox(width: 8),
+                        Text(
+                          AppStrings.certificationRequest(context), // ✅
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Colors.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${AppStrings.uploadedDocumentsCount(context)}: ${_documents.length}/2', // ✅
+                      style: TextStyle(
+                        color: _documents.length >= 2
+                            ? Colors.green
+                            : Colors.orange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.send),
+                      label: Text(
+                          AppStrings.sendCertificationRequest(context)), // ✅
+                      onPressed:
+                          _documents.length >= 2 ? _requestCertification : null,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                        backgroundColor: Colors.green,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // حالة طلب التوثيق
+            if (_isCertificationRequested)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border:
+                      Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.access_time, color: Colors.orange),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppStrings.certificationPending(context), // ✅
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.orange,
+                            ),
+                          ),
+                          Text(
+                            AppStrings.certificationPendingMessage(
+                                context), // ✅
+                            style: TextStyle(
+                              color: Colors.grey[700],
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDocumentItem(Map<String, dynamic> document) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Icon(
+          _getDocumentIcon(document['document_type']),
+          color: const Color(0xFF0F5392),
+        ),
+        title: Text(
+          _getDocumentTypeLabel(document['document_type']),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              document['file_name'] ?? AppStrings.document(context), // ✅
+              style: const TextStyle(fontSize: 12),
+            ),
+            if (document['notes'] != null && document['notes'].isNotEmpty)
+              Text(
+                '${AppStrings.notes(context)}: ${document['notes']}', // ✅
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            Text(
+              '${AppStrings.status(context)}: ${_getDocumentStatus(document['status'])}', // ✅
+              style: TextStyle(
+                fontSize: 11,
+                color: _getStatusColor(document['status']),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete, color: Colors.red),
+          onPressed: () => _deleteDocument(document['id']),
+          tooltip: AppStrings.deleteDocument(context), // ✅
+        ),
+      ),
+    );
+  }
+
+  IconData _getDocumentIcon(String type) {
+    switch (type) {
+      case 'id_card':
+        return Icons.badge;
+      case 'trade_license':
+        return Icons.business;
+      case 'tax_card':
+        return Icons.receipt;
+      case 'commercial_register':
+        return Icons.description;
+      default:
+        return Icons.insert_drive_file;
+    }
+  }
+
+  String _getDocumentTypeLabel(String type) {
+    for (var docType in _documentTypes) {
+      if (docType['value'] == type) {
+        return docType['label']!;
+      }
+    }
+    return AppStrings.document(context); // ✅
+  }
+
+  String _getDocumentStatus(String status) {
+    switch (status) {
+      case 'pending':
+        return AppStrings.pending(context); // ✅
+      case 'approved':
+        return AppStrings.approved(context); // ✅
+      case 'rejected':
+        return AppStrings.rejected(context); // ✅
+      default:
+        return AppStrings.unknown(context); // ✅
+    }
+  }
+
+  Color _getStatusColor(String status) {
+    switch (status) {
+      case 'pending':
+        return Colors.orange;
+      case 'approved':
+        return Colors.green;
+      case 'rejected':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
   }
 
   Widget _buildEditFormSection() {
@@ -914,9 +1415,9 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'تعديل الملف الشخصي',
-              style: TextStyle(
+            Text(
+              AppStrings.editProfile(context), // ✅
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,
@@ -929,9 +1430,10 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.error.withOpacity(0.1),
+                  color: AppColors.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.error.withOpacity(0.3)),
+                  border:
+                      Border.all(color: AppColors.error.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -950,7 +1452,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
             TextFormField(
               controller: _nameController,
               decoration: InputDecoration(
-                labelText: 'الاسم الكامل',
+                labelText: AppStrings.fullName(context), // ✅
                 prefixIcon: const Icon(Icons.person),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -964,7 +1466,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
             TextFormField(
               controller: _phoneController,
               decoration: InputDecoration(
-                labelText: 'رقم الهاتف',
+                labelText: AppStrings.phoneNumber(context), // ✅
                 prefixIcon: const Icon(Icons.phone),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -979,7 +1481,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
             TextFormField(
               controller: _companyController,
               decoration: InputDecoration(
-                labelText: 'اسم الشركة (اختياري)',
+                labelText: AppStrings.companyNameOptional(context), // ✅
                 prefixIcon: const Icon(Icons.business),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -993,7 +1495,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
             TextFormField(
               controller: _addressController,
               decoration: InputDecoration(
-                labelText: 'العنوان (اختياري)',
+                labelText: AppStrings.addressOptional(context), // ✅
                 prefixIcon: const Icon(Icons.location_on),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1007,7 +1509,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
             TextFormField(
               controller: _websiteController,
               decoration: InputDecoration(
-                labelText: 'الموقع الإلكتروني (اختياري)',
+                labelText: AppStrings.websiteOptional(context), // ✅
                 prefixIcon: const Icon(Icons.language),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1023,7 +1525,7 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
               controller: _bioController,
               maxLines: 4,
               decoration: InputDecoration(
-                labelText: 'نبذة عنك (اختياري)',
+                labelText: AppStrings.aboutMeOptional(context), // ✅
                 alignLabelWithHint: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1042,15 +1544,15 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: _isUpdating ? null : _changePassword,
+                    onPressed: _isUpdating ? null : () => _changePassword(),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      side: BorderSide(color: AppColors.primary),
+                      side: const BorderSide(color: AppColors.primary),
                     ),
-                    child: const Text('تغيير كلمة المرور'),
+                    child: Text(AppStrings.changePassword(context)), // ✅
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1066,62 +1568,17 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                     ),
                     child: _isUpdating
                         ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      ),
-                    )
-                        : const Text('حفظ التعديلات'),
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(AppStrings.saveChanges(context)), // ✅
                   ),
                 ),
               ],
-            ),
-
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.lightGray.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.lightGray),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'المستندات والشهادات',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'يمكنك رفع المستندات والشهادات لإثبات خبرتك',
-                    style: TextStyle(
-                      color: AppColors.gray,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: _uploadDocument,
-                    icon: const Icon(Icons.upload_file),
-                    label: const Text('رفع مستند'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: AppColors.primary),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),
@@ -1129,7 +1586,6 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
     );
   }
 
-// دالة لبناء قسم تحويل نوع الحساب
   Widget _buildUserSwitchSection() {
     return FutureBuilder<Map<String, dynamic>>(
       future: _getUserSwitchInfo(),
@@ -1138,9 +1594,9 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
           return Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.1),
+              color: Colors.orange.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.withOpacity(0.3)),
+              border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
             ),
             child: const Center(
               child: CircularProgressIndicator(),
@@ -1149,25 +1605,26 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
         }
 
         final bool isSwitched = snapshot.data?['isSwitched'] ?? false;
-        final Map<String, dynamic>? switchRequest = snapshot.data?['switchRequest'];
+        final Map<String, dynamic>? switchRequest =
+            snapshot.data?['switchRequest'];
 
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.orange.withOpacity(0.1),
+            color: Colors.orange.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.orange.withOpacity(0.3)),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.switch_account, color: Colors.orange),
+                  const Icon(Icons.switch_account, color: Colors.orange),
                   const SizedBox(width: 10),
-                  const Text(
-                    'تحويل نوع الحساب',
-                    style: TextStyle(
+                  Text(
+                    AppStrings.switchAccountType(context), // ✅
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                       color: Colors.orange,
@@ -1176,45 +1633,45 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                 ],
               ),
               const SizedBox(height: 10),
-              const Text(
-                'يمكنك تحويل حسابك من مزود خدمة إلى طالب خدمة والعكس',
-                style: TextStyle(
+              Text(
+                AppStrings.switchAccountDescription(context), // ✅
+                style: const TextStyle(
                   color: Colors.orange,
                   fontSize: 14,
                 ),
               ),
               const SizedBox(height: 15),
-
-              // عرض حالة طلب التحويل المعلق
               if (switchRequest != null)
                 Container(
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 10),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
+                    color: const Color(0xFF0F5392).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                    border: Border.all(
+                        color: const Color(0xFF0F5392).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.pending_actions, color: Colors.blue),
+                      const Icon(Icons.pending_actions,
+                          color: Color(0xFF0F5392)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'طلب تحويل قيد المراجعة',
-                              style: TextStyle(
+                              AppStrings.switchRequestPending(context), // ✅
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.blue,
+                                color: Color(0xFF0F5392),
                               ),
                             ),
                             Text(
-                              'الحالة: ${switchRequest['status'] ?? 'قيد الانتظار'}',
-                              style: TextStyle(
+                              '${AppStrings.status(context)}: ${switchRequest['status'] ?? AppStrings.pending(context)}', // ✅
+                              style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.blue,
+                                color: Color(0xFF0F5392),
                               ),
                             ),
                           ],
@@ -1223,27 +1680,24 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                       TextButton(
                         onPressed: () async {
                           await _storage.clearSwitchRequest();
-                          // تحديث الواجهة
                           setState(() {});
                         },
-                        child: const Text(
-                          'إلغاء',
-                          style: TextStyle(color: Colors.red),
+                        child: Text(
+                          AppStrings.cancel(context), // ✅
+                          style: const TextStyle(color: Colors.red),
                         ),
                       ),
                     ],
                   ),
                 ),
-
-              // زر التحويل
               ElevatedButton.icon(
                 onPressed: _isSwitching ? null : () => _switchUserType(),
                 icon: Icon(
                   _isSwitching ? Icons.hourglass_empty : Icons.switch_account,
                 ),
                 label: _isSwitching
-                    ? const Text('جاري التحويل...')
-                    : const Text('التحول إلى طالب خدمة'),
+                    ? Text(AppStrings.switching(context)) // ✅
+                    : Text(AppStrings.switchToCompany(context)), // ✅
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
                   foregroundColor: Colors.white,
@@ -1253,27 +1707,19 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 10),
-
-              // زر العودة للنوع الأصلي (يظهر فقط إذا كان المستخدم متحول)
               if (isSwitched)
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final result = await _userSwitchService.revertToOriginalType();
+                    final result =
+                        await _userSwitchService.revertToOriginalType();
                     if (result['success'] == true && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(result['message']),
-                          backgroundColor: AppColors.success,
-                        ),
-                      );
-                      // تحديث الواجهة
+                      _showSuccess(result['message']);
                       setState(() {});
                     }
                   },
                   icon: const Icon(Icons.reply),
-                  label: const Text('العودة إلى النوع الأصلي'),
+                  label: Text(AppStrings.revertToOriginal(context)), // ✅
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 50),
                     side: const BorderSide(color: Colors.orange),
@@ -1289,7 +1735,6 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
     );
   }
 
-// دالة مساعدة لجلب معلومات التحويل
   Future<Map<String, dynamic>> _getUserSwitchInfo() async {
     final isSwitched = await _storage.isSwitchedUser();
     final switchRequest = await _storage.getSwitchRequest();
@@ -1300,57 +1745,53 @@ class _ProviderProfilePageState extends State<ProviderProfilePage> {
     };
   }
 
-// دالة التحويل (تأكد من وجودها في الكلاس)
-  Future<void> _switchUserType() async {
-    if (_isSwitching) return;
-
-    setState(() {
-      _isSwitching = true;
-    });
-
-    try {
-      // التحويل إلى "company" (طالب خدمة)
-      final result = await _userSwitchService.switchUserTypeDirectly('company');
-
-      if (result['success'] == true) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(result['message']),
-              backgroundColor: AppColors.success,
+  Future<void> _changePassword() async {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(AppStrings.changePassword(context)), // ✅
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              decoration: InputDecoration(
+                labelText: AppStrings.currentPassword(context), // ✅
+                prefixIcon: const Icon(Icons.lock),
+              ),
+              obscureText: true,
             ),
-          );
-
-          // تحديث الواجهة
-          setState(() {});
-
-          // إعادة التوجيه بعد تأخير قصير
-          Future.delayed(const Duration(seconds: 2), () {
-            if (mounted) {
-              context.go('/company/dashboard');
-            }
-          });
-        }
-      } else {
-        throw Exception(result['message']);
-      }
-    } catch (e) {
-      print('❌ خطأ في تحويل نوع المستخدم: $e');
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('فشل في التحويل: $e'),
-            backgroundColor: AppColors.error,
+            const SizedBox(height: 12),
+            TextFormField(
+              decoration: InputDecoration(
+                labelText: AppStrings.newPassword(context), // ✅
+                prefixIcon: const Icon(Icons.lock_outline),
+              ),
+              obscureText: true,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              decoration: InputDecoration(
+                labelText: AppStrings.confirmNewPassword(context), // ✅
+                prefixIcon: const Icon(Icons.lock_reset),
+              ),
+              obscureText: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(AppStrings.cancel(context)), // ✅
           ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSwitching = false;
-        });
-      }
-    }
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _showSuccess(AppStrings.passwordChangeRequested(context)); // ✅
+            },
+            child: Text(AppStrings.change(context)), // ✅
+          ),
+        ],
+      ),
+    );
   }
 }

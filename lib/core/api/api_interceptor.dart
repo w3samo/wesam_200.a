@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../utils/storage.dart';
@@ -7,25 +8,22 @@ class ApiInterceptor extends Interceptor {
 
   @override
   Future<void> onRequest(
-      RequestOptions options,
-      RequestInterceptorHandler handler,
-      ) async {
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     try {
-      print('🔧 Interceptor: ${options.method} ${options.path}');
-
       // Add token to headers
       final token = await storage.getToken();
       if (token != null) {
         // 🔴 تأكد أن التوكن ليس Future
         String tokenString;
         if (token is Future) {
-          tokenString = await token;
+          tokenString = token;
         } else {
           tokenString = token;
         }
 
         options.headers['Authorization'] = 'Bearer $tokenString';
-        print('🔑 تم إضافة التوكن: ${tokenString.substring(0, 10)}...');
       }
 
       // 🔴 🔴 🔴 التعديل المهم: لا تضيف Content-Type هنا!
@@ -41,24 +39,17 @@ class ApiInterceptor extends Interceptor {
 
       // 🔴 تحقق من البيانات إذا كانت Map
       if (options.data != null) {
-        print('🔍 Interceptor تحقق من نوع البيانات: ${options.data.runtimeType}');
-
         if (options.data is Map<String, dynamic>) {
           final data = options.data as Map<String, dynamic>;
-          print('📊 تحقق من محتوى البيانات (${data.length} حقل):');
           data.forEach((key, value) {
-            print('   $key: ${value.runtimeType}');
             // 🔴 إذا وجدت Future، حوّله الآن
-            if (value is Future) {
-              print('   ⚠️ ⚠️ ⚠️ $key هو Future! هذا خطأ!');
-            }
+            if (value is Future) {}
           });
         }
       }
 
       handler.next(options);
     } catch (e) {
-      print('❌ خطأ في Interceptor: $e');
       handler.reject(
         DioException(
           requestOptions: options,
@@ -70,25 +61,21 @@ class ApiInterceptor extends Interceptor {
 
   @override
   Future<void> onError(
-      DioException err,
-      ErrorInterceptorHandler handler,
-      ) async {
-    print('❌ خطأ في الـ API: ${err.response?.statusCode}');
-
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     if (err.response?.statusCode == 403) {
       // إذا كان خطأ صلاحيات
       final responseData = err.response?.data;
       final message = responseData?['message'] ?? 'غير مصرح';
 
-      print('🔒 خطأ صلاحيات: $message');
-
       // إذا كان الخطأ بسبب نوع المستخدم
-      if (message.contains('مزود') || message.contains('شركة')) {
+      if (message.contains('مزود') || message.contains('طالب خدمة')) {
         // لا نحذف التوكن، فقط نوجه للداشبورد الصحيح
         final userType = await storage.getUserType();
 
         if (userType == 'company') {
-          // نوجه للداشبورد الخاص بالشركة
+          // نوجه للداشبورد الخاص بطالب الخدمة
           // سنتعامل مع هذا في الواجهة
         }
       }
@@ -98,12 +85,15 @@ class ApiInterceptor extends Interceptor {
   }
 }
 
+/// Debug-only network logger. Headers and bodies are never logged,
+/// so auth tokens and credentials cannot leak into logs.
 PrettyDioLogger get prettyLogger => PrettyDioLogger(
-  requestHeader: true,
-  requestBody: true,
-  responseBody: true,
-  responseHeader: false,
-  error: true,
-  compact: true,
-  maxWidth: 90,
-);
+      request: kDebugMode,
+      requestHeader: false,
+      requestBody: false,
+      responseBody: false,
+      responseHeader: false,
+      error: kDebugMode,
+      compact: true,
+      maxWidth: 90,
+    );

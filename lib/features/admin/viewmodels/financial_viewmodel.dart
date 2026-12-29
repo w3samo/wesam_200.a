@@ -1,12 +1,14 @@
 // lib/features/admin/viewmodels/financial_viewmodel.dart
+import 'dart:typed_data' as typed_data;
 import 'package:flutter/material.dart';
+import '../../../core/api/api_response.dart';
 import '../services/admin_service.dart';
 import '../models/financial_model.dart';
 
 class FinancialViewModel extends ChangeNotifier {
   final AdminService _adminService = AdminService();
 
-  List<FinancialTransaction> _transactions = [];
+  final List<FinancialTransaction> _transactions = [];
   bool _isLoading = false;
   String? _errorMessage;
   int _currentPage = 1;
@@ -18,9 +20,8 @@ class FinancialViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get hasMore => _hasMore;
 
-  int get pendingCount => _transactions
-      .where((t) => t.status == TransactionStatus.pending)
-      .length;
+  int get pendingCount =>
+      _transactions.where((t) => t.status == TransactionStatus.pending).length;
 
   int get confirmedCount => _transactions
       .where((t) => t.status == TransactionStatus.confirmed)
@@ -101,4 +102,19 @@ class FinancialViewModel extends ChangeNotifier {
 
     return response.success;
   }
+
+  // ========== دوال جديدة لعرض الإيصال ==========
+
+  /// جلب رابط إيصال المعاملة
+  Future<ApiResponse<String>> getReceiptUrl(int transactionId) async {
+    return await _adminService.getTransactionReceiptUrl(transactionId);
+  }
+
+  /// تحميل ملف الإيصال
+  Future<ApiResponse<typed_data.Uint8List>> downloadReceipt(
+      int transactionId) async {
+    return await _adminService.downloadReceiptFile(transactionId);
+  }
+
+// =============================================
 }

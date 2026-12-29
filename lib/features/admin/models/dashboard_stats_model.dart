@@ -31,7 +31,8 @@ class DashboardStats {
       totalTenders: json['total_tenders'] ?? 0,
       activeTenders: json['active_tenders'] ?? 0,
       completedTenders: json['completed_tenders'] ?? 0,
-      totalRevenue: double.tryParse(json['total_revenue']?.toString() ?? '0') ?? 0.0,
+      totalRevenue:
+          double.tryParse(json['total_revenue']?.toString() ?? '0') ?? 0.0,
       pendingTransactions: json['pending_transactions'] ?? 0,
     );
   }

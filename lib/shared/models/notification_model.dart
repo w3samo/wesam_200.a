@@ -35,10 +35,9 @@ class NotificationModel extends Equatable {
   });
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
-    print('📦 بناء NotificationModel من JSON: $json');
-
     // تحديد id
-    final id = json['id'] as int? ?? int.tryParse(json['id']?.toString() ?? '0') ?? 0;
+    final id =
+        json['id'] as int? ?? int.tryParse(json['id']?.toString() ?? '0') ?? 0;
 
     // تحديد isRead
     final bool isRead;
@@ -57,7 +56,6 @@ class NotificationModel extends Equatable {
           json['createdAt']?.toString() ??
           DateTime.now().toIso8601String());
     } catch (e) {
-      print('⚠️ خطأ في تحويل التاريخ: $e');
       createdAt = DateTime.now();
     }
 
@@ -68,7 +66,7 @@ class NotificationModel extends Equatable {
         readAt = DateTime.parse(json['read_at'].toString());
       }
     } catch (e) {
-      print('⚠️ خطأ في تحويل read_at: $e');
+      // Best-effort: failure is intentionally ignored here.
     }
 
     // تحديد type
@@ -204,15 +202,15 @@ class NotificationModel extends Equatable {
 
   @override
   List<Object?> get props => [
-    id,
-    title,
-    message,
-    type,
-    isRead,
-    createdAt,
-    readAt,
-    userId,
-    tenderId,
-    bidId,
-  ];
+        id,
+        title,
+        message,
+        type,
+        isRead,
+        createdAt,
+        readAt,
+        userId,
+        tenderId,
+        bidId,
+      ];
 }

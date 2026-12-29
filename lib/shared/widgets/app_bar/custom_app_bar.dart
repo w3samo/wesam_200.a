@@ -35,7 +35,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
           : leading,
       title: Text(
         title,
-        style: TextStyle(
+        style: const TextStyle(
           color: AppColors.black,
           fontSize: 18,
           fontWeight: FontWeight.bold,
@@ -47,7 +47,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         preferredSize: const Size.fromHeight(1),
         child: Container(
           height: 1,
-          color: AppColors.lightGray.withOpacity(0.3),
+          color: AppColors.lightGray.withValues(alpha: 0.3),
         ),
       ),
     );

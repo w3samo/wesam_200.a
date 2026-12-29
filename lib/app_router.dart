@@ -1,6 +1,9 @@
-// lib/app_router.dart - النسخة المحدثة مع إضافة المسارات الإدارية
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tenders_platform/features/auth/middleware/auth_middleware.dart';
+import 'package:tenders_platform/features/chat/presentation/pages/conversations_page.dart';
+import 'package:tenders_platform/features/chat/presentation/pages/chat_page.dart';
+// استيراداتك الحالية
 import 'package:tenders_platform/features/admin/screens/dashboard/admin_dashboard_screen.dart';
 import 'package:tenders_platform/features/auth/presentation/pages/login_page.dart';
 import 'package:tenders_platform/features/auth/presentation/pages/register_page.dart';
@@ -17,24 +20,37 @@ import 'package:tenders_platform/features/financial/presentation/pages/transacti
 import 'package:tenders_platform/features/tenders/presentation/pages/available_tenders_page.dart';
 import 'package:tenders_platform/features/tenders/presentation/pages/company_tenders_page.dart';
 import 'package:tenders_platform/features/tenders/presentation/pages/create_tender_page.dart';
+import 'package:tenders_platform/features/tenders/presentation/pages/edit_tender_page.dart';
 import 'package:tenders_platform/features/tenders/presentation/pages/tender_details_page.dart';
 import 'package:tenders_platform/features/profile/presentation/pages/provider_profile_page.dart';
 import 'package:tenders_platform/features/profile/presentation/pages/company_profile_page.dart';
 import 'package:tenders_platform/features/notifications/presentation/pages/notifications_page.dart';
 
-// إضافة استيرادات المسارات الإدارية
-
-
+// استيرادات الإدارة
 import 'features/admin/screens/financial/financial_transactions_screen.dart';
 import 'features/admin/screens/providers/pending_providers_screen.dart';
 import 'features/admin/screens/reports/reports_screen.dart';
 import 'features/admin/screens/users/admin_users_screen.dart';
+import 'features/auth/presentation/pages/forgot_password_page.dart';
+import 'features/auth/presentation/pages/reset_password_page.dart';
+import 'features/auth/presentation/pages/verify_reset_code_page.dart';
 import 'features/bids/presentation/pages/tender_bids_page.dart';
+import 'features/dashboard/presentation/pages/company_layout.dart';
 import 'features/financial/presentation/pages/company_payments_page.dart';
+
+// استيراد صفحة إدارة المرفقات الجديدة
+import 'features/tenders/presentation/pages/manage_attachments_page.dart';
+
+// استيراد الصفحات الجديدة
+import 'features/financial/presentation/pages/payment_proof_upload_page.dart';
+import 'features/tenders/presentation/pages/close_tender_page.dart';
+
+// ✅ استيراد CompanyLayout
 
 class AppRouter {
   static final GoRouter router = GoRouter(
     initialLocation: '/splash',
+    redirect: AuthMiddleware.redirect,
     routes: [
       GoRoute(
         path: '/',
@@ -50,10 +66,13 @@ class AppRouter {
       ),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const RegisterPage(),
+        builder: (context, state) {
+          final userType = state.uri.queryParameters['type'];
+          return RegisterPage(initialUserType: userType);
+        },
       ),
 
-      // ===== مسارات المورد =====
+      // ===== مسارات مزود الخدمة (بدون BottomNavigationBar - يمكن إضافة لاحقاً) =====
       GoRoute(
         path: '/provider/dashboard',
         builder: (context, state) => const ProviderDashboard(),
@@ -61,6 +80,24 @@ class AppRouter {
       GoRoute(
         path: '/provider/tenders',
         builder: (context, state) => const AvailableTendersPage(),
+      ),
+      GoRoute(
+        path: '/chat/:conversationId',
+        builder: (context, state) {
+          final conversationId =
+              int.tryParse(state.pathParameters['conversationId'] ?? '0') ?? 0;
+          final extra = state.extra as Map<String, dynamic>?;
+          final title = extra?['title'] ?? 'المحادثة';
+
+          return ChatPage(
+            conversationId: conversationId,
+            conversationTitle: title,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/provider/chats',
+        builder: (context, state) => const ConversationsPage(),
       ),
       GoRoute(
         path: '/provider/tenders/:id',
@@ -93,7 +130,7 @@ class AppRouter {
         builder: (context, state) => const ProviderProfilePage(),
       ),
 
-      // ===== مسارات المالية للمورد =====
+      // ===== مسارات المالية للمزود خدمة =====
       GoRoute(
         path: '/provider/financial',
         name: 'provider_financial',
@@ -118,58 +155,165 @@ class AppRouter {
         builder: (context, state) => const ProviderInvoicesPage(),
       ),
 
-      // ===== مسارات الشركة =====
-      GoRoute(
-        path: '/company/dashboard',
-        builder: (context, state) => const CompanyDashboard(),
-      ),
-      GoRoute(
-        path: '/company/tenders',
-        builder: (context, state) => const CompanyTendersPage(),
-      ),
-      GoRoute(
-        path: '/company/tenders/create',
-        builder: (context, state) => const CreateTenderPage(),
-      ),
-      GoRoute(
-        path: '/company/tenders/:id',
-        builder: (context, state) {
-          final tenderId = int.tryParse(state.pathParameters['id'] ?? '0');
-          return TenderDetailsPage(tenderId: tenderId ?? 0);
+      // ===== ✅ مسارات طالب الخدمة مع BottomNavigationBar =====
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return CompanyLayout(navigationShell: navigationShell);
         },
-      ),
-      GoRoute(
-        path: '/company/tenders/:id/bids',
-        builder: (context, state) {
-          final tenderId = int.tryParse(state.pathParameters['id'] ?? '0');
-          return TenderDetailsPage(tenderId: tenderId ?? 0);
-        },
-      ),
-      GoRoute(
-        path: '/company/bids',
-        builder: (context, state) => const MyBidsPage(),
-      ),
-      GoRoute(
-        path: '/company/bids/:id',
-        builder: (context, state) {
-          final bidId = int.tryParse(state.pathParameters['id'] ?? '0');
-          return BidDetailsPage(bidId: bidId ?? 0);
-        },
-      ),
-      GoRoute(
-        path: '/company/profile',
-        builder: (context, state) => const CompanyProfilePage(),
-      ),
-      GoRoute(
-        path: '/profile',
-        builder: (context, state) => const CompanyProfilePage(),
+        branches: [
+          // 🏠 الرئيسية
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/company/dashboard',
+                builder: (context, state) => const CompanyDashboard(),
+              ),
+            ],
+          ),
+
+          // 📋 المناقصات
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/company/tenders',
+                builder: (context, state) => const CompanyTendersPage(),
+              ),
+              GoRoute(
+                path: '/company/tenders/create',
+                builder: (context, state) => const CreateTenderPage(),
+              ),
+              GoRoute(
+                path: '/company/tenders/:id/edit',
+                builder: (context, state) {
+                  final tenderId =
+                      int.tryParse(state.pathParameters['id'] ?? '0');
+                  final extra = state.extra as Map<String, dynamic>?;
+                  final tender = extra?['tender'];
+                  return EditTenderPage(
+                    tenderId: tenderId ?? 0,
+                    tender: tender,
+                  );
+                },
+              ),
+              GoRoute(
+                path: '/company/tenders/:id',
+                builder: (context, state) {
+                  final tenderId =
+                      int.tryParse(state.pathParameters['id'] ?? '0');
+                  return TenderDetailsPage(tenderId: tenderId ?? 0);
+                },
+              ),
+              GoRoute(
+                path: '/company/tenders/:id/attachments',
+                builder: (context, state) {
+                  final tenderId =
+                      int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
+                  final extra = state.extra as Map<String, dynamic>?;
+                  final tenderTitle = extra?['tenderTitle']?.toString() ?? '';
+                  return ManageAttachmentsPage(
+                    tenderId: tenderId,
+                    tenderTitle: tenderTitle,
+                  );
+                },
+              ),
+              GoRoute(
+                path: '/company/tenders/:id/upload-proof',
+                name: 'payment_proof_upload',
+                builder: (context, state) {
+                  final tenderId =
+                      int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
+                  final extra = state.extra as Map<String, dynamic>?;
+                  final tenderTitle = extra?['tenderTitle']?.toString() ?? '';
+                  return PaymentProofUploadPage(
+                    tenderId: tenderId,
+                    tenderTitle: tenderTitle,
+                  );
+                },
+              ),
+              GoRoute(
+                path: '/company/tenders/:id/close',
+                name: 'close_tender',
+                builder: (context, state) {
+                  final tenderId =
+                      int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
+                  final extra = state.extra as Map<String, dynamic>?;
+                  final tender = extra?['tender'];
+                  return CloseTenderPage(
+                    tenderId: tenderId,
+                    tender: tender,
+                  );
+                },
+              ),
+              GoRoute(
+                path: '/company/tenders/:tenderId/bids',
+                builder: (context, state) {
+                  final tenderId =
+                      int.tryParse(state.pathParameters['tenderId'] ?? '0') ??
+                          0;
+                  return TenderBidsPage(tenderId: tenderId);
+                },
+              ),
+            ],
+          ),
+
+          // 🎯 العروض
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/company/bids',
+                builder: (context, state) => const MyBidsPage(),
+              ),
+              GoRoute(
+                path: '/company/bids/:id',
+                builder: (context, state) {
+                  final bidId = int.tryParse(state.pathParameters['id'] ?? '0');
+                  return BidDetailsPage(bidId: bidId ?? 0);
+                },
+              ),
+            ],
+          ),
+
+          // 💰 المدفوعات
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/company/financial',
+                builder: (context, state) => const CompanyPaymentsPage(),
+              ),
+            ],
+          ),
+
+          // 💬 المحادثات
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/company/chats',
+                pageBuilder: (context, state) {
+                  return const NoTransitionPage(
+                    child: ConversationsPage(),
+                  );
+                },
+              ),
+            ],
+          ),
+
+          // 👤 الملف الشخصي
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/company/profile',
+                builder: (context, state) => const CompanyProfilePage(),
+              ),
+            ],
+          ),
+        ],
       ),
 
       // ===== مسارات لوحة التحكم الإدارية =====
       GoRoute(
         path: '/admin',
         name: 'admin_dashboard',
-        builder: (context, state) => const AdminDashboardScreen(),
+        builder: (context, state) => const AdminHomeScreen(),
       ),
       GoRoute(
         path: '/admin/users',
@@ -198,28 +342,35 @@ class AppRouter {
         name: 'notifications',
         builder: (context, state) => const NotificationsPage(),
       ),
+
+      // مسارات إعادة تعيين كلمة المرور
       GoRoute(
-        path: '/company/financial',
-        builder: (context, state) => const CompanyPaymentsPage(),
+        path: '/forgot-password',
+        name: 'forgot-password',
+        builder: (context, state) => const ForgotPasswordPage(),
       ),
       GoRoute(
-        path: '/company/tenders/:tenderId/bids',
+        path: '/verify-reset-code',
+        name: 'verify-reset-code',
         builder: (context, state) {
-          final tenderId = int.tryParse(state.pathParameters['tenderId'] ?? '0') ?? 0;
-          return TenderBidsPage(tenderId: tenderId);
-        },
-      ),
-      GoRoute(
-        path: '/switch-account',
-        name: 'switch_account',
-        builder: (context, state) {
-          // يمكنك إنشاء صفحة مخصصة للتحويل إذا أردت
-          return const Scaffold(
-            body: Center(child: Text('تحويل الحساب')),
+          final extra = state.extra as Map<String, dynamic>?;
+          return VerifyResetCodePage(
+            email: extra?['email'] ?? '',
+            token: extra?['token'] ?? '',
           );
         },
       ),
-
+      GoRoute(
+        path: '/reset-password',
+        name: 'reset-password',
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return ResetPasswordPage(
+            email: extra?['email'] ?? '',
+            token: extra?['token'] ?? '',
+          );
+        },
+      ),
     ],
 
     // إضافة error handling
@@ -242,7 +393,7 @@ class AppRouter {
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: () => context.go('/provider/dashboard'),
+              onPressed: () => context.go('/splash'),
               child: const Text('العودة للرئيسية'),
             ),
           ],

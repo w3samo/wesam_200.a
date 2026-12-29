@@ -1,12 +1,14 @@
-// lib/features/notifications/presentation/pages/notifications_page.dart
-import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/notification_service.dart';
-import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/shared/models/notification_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
+import 'package:tenders_platform/shared/widgets/empty_state.dart';
+import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
+import 'package:tenders_platform/shared/widgets/loading_screen.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -17,7 +19,6 @@ class NotificationsPage extends StatefulWidget {
 
 class _NotificationsPageState extends State<NotificationsPage> {
   final NotificationService _notificationService = NotificationService();
-  final Storage _storage = Storage();
 
   List<NotificationModel> _notifications = [];
   List<NotificationModel> _filteredNotifications = [];
@@ -35,10 +36,76 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String _selectedFilter = 'all'; // all, unread, read
   String _selectedType = 'all'; // all, tender, bid, payment, system, alert
 
+  // التحديث التلقائي
+  Timer? _refreshTimer;
+  final ValueNotifier<int> _unreadCountNotifier = ValueNotifier(0);
+  final _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
     _loadNotifications();
+    _startAutoRefresh();
+    _setupScrollListener();
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _unreadCountNotifier.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _startAutoRefresh() {
+    // تحديث كل 30 ثانية
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (mounted) {
+        _loadNotifications(refresh: true);
+      }
+    });
+  }
+
+  void _setupScrollListener() {
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 100 &&
+          !_isLoadingMore &&
+          _hasMore) {
+        _loadMoreNotifications();
+      }
+    });
+  }
+
+  Future<void> _loadMoreNotifications() async {
+    if (_isLoadingMore || !_hasMore) return;
+
+    setState(() {
+      _isLoadingMore = true;
+    });
+
+    try {
+      final response = await _notificationService.getMyNotifications(
+        page: _currentPage + 1,
+        perPage: 20,
+      );
+
+      if (response['success'] == true) {
+        final notifications =
+            response['notifications'] as List<NotificationModel>;
+
+        setState(() {
+          _notifications.addAll(notifications);
+          _currentPage++;
+          _hasMore = notifications.length >= 20;
+          _applyFilters();
+        });
+      }
+    } finally {
+      setState(() {
+        _isLoadingMore = false;
+      });
+    }
   }
 
   Future<void> _loadNotifications({bool refresh = false}) async {
@@ -50,64 +117,52 @@ class _NotificationsPageState extends State<NotificationsPage> {
       _errorMessage = null;
     }
 
-    if (!_hasMore && !refresh) return;
-
     if (!refresh) {
       setState(() {
         _isLoadingMore = true;
+      });
+    } else {
+      setState(() {
+        _isLoading = true;
       });
     }
 
     try {
       final response = await _notificationService.getMyNotifications(
-        page: _currentPage,
+        page: 1,
         perPage: 20,
       );
-
-      print('📊 استجابة جلب الإشعارات: ${jsonEncode(response)}');
 
       if (!mounted) return;
 
       if (response['success'] == true) {
-        final notifications = response['notifications'] as List<NotificationModel>;
+        final notifications =
+            response['notifications'] as List<NotificationModel>;
         final total = response['total'] as int;
         final unread = response['unread_count'] as int;
 
-        print('✅ تم جلب ${notifications.length} إشعار، غير مقروء: $unread');
-
         setState(() {
-          if (refresh) {
-            _notifications = notifications;
-          } else {
-            _notifications.addAll(notifications);
-          }
-
+          _notifications = notifications;
           _totalNotifications = total;
           _unreadCount = unread;
+          _unreadCountNotifier.value = unread;
           _hasMore = notifications.length >= 20;
-          if (notifications.isNotEmpty) {
-            _currentPage++;
-          }
-
           _isLoading = false;
           _isLoadingMore = false;
-
-          // تطبيق الفلاتر
           _applyFilters();
         });
       } else {
         setState(() {
-          _errorMessage = response['message'] ?? 'فشل في تحميل الإشعارات';
+          _errorMessage = response['message'] ??
+              AppStrings.notificationsLoadFailed(context); // ✅
           _isLoading = false;
           _isLoadingMore = false;
         });
       }
     } catch (e) {
-      print('❌ خطأ في تحميل الإشعارات: $e');
-
       if (mounted) {
         setState(() {
-          _errorMessage = 'خطأ في الاتصال: $e';
+          _errorMessage = '${AppStrings.connectionError(context)}: $e'; // ✅
           _isLoading = false;
           _isLoadingMore = false;
         });
@@ -142,33 +197,39 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (result['success'] == true) {
         // تحديث الحالة محلياً
         setState(() {
-          final index = _notifications.indexWhere((n) => n.id == notificationId);
+          final index =
+              _notifications.indexWhere((n) => n.id == notificationId);
           if (index != -1) {
-            _notifications[index] = _notifications[index].copyWith(isRead: true);
+            _notifications[index] =
+                _notifications[index].copyWith(isRead: true);
             _unreadCount = _unreadCount > 0 ? _unreadCount - 1 : 0;
+            _unreadCountNotifier.value = _unreadCount;
           }
           _applyFilters();
         });
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تعليم الإشعار كمقروء'),
+          SnackBar(
+            content: Text(AppStrings.notificationMarkedRead(context)), // ✅
             backgroundColor: AppColors.success,
           ),
         );
       } else {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطأ: ${result['message']}'),
+            content:
+                Text('${AppStrings.error(context)}: ${result['message']}'), // ✅
             backgroundColor: AppColors.error,
           ),
         );
       }
     } catch (e) {
-      print('❌ خطأ في تعليم الإشعار كمقروء: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('خطأ: $e'),
+          content: Text('${AppStrings.error(context)}: $e'), // ✅
           backgroundColor: AppColors.error,
         ),
       );
@@ -182,30 +243,35 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (result['success'] == true) {
         // تحديث جميع الإشعارات محلياً
         setState(() {
-          _notifications = _notifications.map((n) => n.copyWith(isRead: true)).toList();
+          _notifications =
+              _notifications.map((n) => n.copyWith(isRead: true)).toList();
           _unreadCount = 0;
+          _unreadCountNotifier.value = 0;
           _applyFilters();
         });
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تعليم جميع الإشعارات كمقروءة'),
+          SnackBar(
+            content: Text(AppStrings.allNotificationsRead(context)), // ✅
             backgroundColor: AppColors.success,
           ),
         );
       } else {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطأ: ${result['message']}'),
+            content:
+                Text('${AppStrings.error(context)}: ${result['message']}'), // ✅
             backgroundColor: AppColors.error,
           ),
         );
       }
     } catch (e) {
-      print('❌ خطأ في تعليم جميع الإشعارات كمقروءة: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('خطأ: $e'),
+          content: Text('${AppStrings.error(context)}: $e'), // ✅
           backgroundColor: AppColors.error,
         ),
       );
@@ -214,15 +280,37 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Future<void> _deleteNotification(int notificationId) async {
     try {
-      // هنا يمكنك إضافة دالة لحذف الإشعار إذا كان API يدعمها
+      final success =
+          await _notificationService.deleteNotification(notificationId);
+
+      if (success) {
+        // ✅ طريقة 1: إزالة الإشعار من القائمة مباشرة
+        setState(() {
+          _notifications.removeWhere((n) => n.id == notificationId);
+        });
+
+        // ✅ طريقة 2: إعادة تحميل الإشعارات من API (أنظف)
+        await _loadNotifications();
+
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppStrings.notificationDeleted(context)), // ✅
+            backgroundColor: AppColors.success,
+          ),
+        );
+      } else {
+        if (!mounted) return;
+        throw Exception(AppStrings.deleteFailed(context)); // ✅
+      }
+    } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('خاصية الحذف غير متاحة حالياً'),
-          backgroundColor: AppColors.warning,
+        SnackBar(
+          content: Text(AppStrings.notificationDeleteFailed(context)), // ✅
+          backgroundColor: AppColors.error,
         ),
       );
-    } catch (e) {
-      print('❌ خطأ في حذف الإشعار: $e');
     }
   }
 
@@ -230,27 +318,54 @@ class _NotificationsPageState extends State<NotificationsPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تأكيد الحذف'),
-        content: const Text('هل أنت متأكد من حذف جميع الإشعارات؟'),
+        title: Text(AppStrings.confirmDeleteAll(context)), // ✅
+        content: Text(AppStrings.confirmDeleteAllMessage(context)), // ✅
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
+            child: Text(AppStrings.cancel(context)), // ✅
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('خاصية الحذف غير متاحة حالياً'),
-                  backgroundColor: AppColors.warning,
-                ),
-              );
+            onPressed: () async {
+              Navigator.pop(context); // إغلاق الـ Dialog
+
+              try {
+                final success =
+                    await _notificationService.clearAllNotifications();
+
+                if (success) {
+                  setState(() {
+                    _notifications.clear();
+                  });
+
+                  if (!context.mounted) return;
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          AppStrings.allNotificationsDeleted(context)), // ✅
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else {
+                  if (!context.mounted) return;
+                  if (!context.mounted) return;
+                  throw Exception(AppStrings.deleteFailed(context)); // ✅
+                }
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(AppStrings.deleteAllFailed(context)), // ✅
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
+              backgroundColor: Colors.red,
             ),
-            child: const Text('حذف الكل'),
+            child: Text(AppStrings.deleteAll(context)), // ✅
           ),
         ],
       ),
@@ -271,6 +386,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } else if (notification.paymentId != null) {
       context.push('/provider/financial');
     }
+
+    // التعامل مع الأنواع الجديدة
+    switch (notification.type) {
+      case 'bid_submitted':
+        if (notification.tenderId != null) {
+          context.push('/company/tenders/${notification.tenderId}/bids');
+        }
+        break;
+      case 'bid_won':
+        if (notification.tenderId != null) {
+          context.push('/provider/tenders/${notification.tenderId}');
+        }
+        break;
+    }
   }
 
   Color _getNotificationColor(String type) {
@@ -279,6 +408,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         return AppColors.primary;
       case 'bid':
         return AppColors.secondary;
+      case 'bid_submitted':
+        return AppColors.info;
+      case 'bid_won':
+        return AppColors.success;
       case 'payment':
         return AppColors.success;
       case 'alert':
@@ -299,7 +432,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
       case 'tender':
         return Icons.description;
       case 'bid':
+      case 'bid_submitted':
         return Icons.request_quote;
+      case 'bid_won':
+        return Icons.emoji_events;
       case 'payment':
         return Icons.attach_money;
       case 'alert':
@@ -318,21 +454,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String _getNotificationTypeText(String type) {
     switch (type) {
       case 'tender':
-        return 'مناقصة';
+        return AppStrings.tender(context); // ✅
       case 'bid':
-        return 'عرض';
+        return AppStrings.bid(context); // ✅
+      case 'bid_submitted':
+        return AppStrings.newBid(context); // ✅
+      case 'bid_won':
+        return AppStrings.bidWon(context); // ✅
       case 'payment':
-        return 'دفع';
+        return AppStrings.payment(context); // ✅
       case 'alert':
-        return 'تنبيه';
+        return AppStrings.alert(context); // ✅
       case 'reminder':
-        return 'تذكير';
+        return AppStrings.reminder(context); // ✅
       case 'promotion':
-        return 'ترويج';
+        return AppStrings.promotion(context); // ✅
       case 'system':
-        return 'نظام';
+        return AppStrings.system(context); // ✅
       default:
-        return 'عام';
+        return AppStrings.general(context); // ✅
     }
   }
 
@@ -341,64 +481,96 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'الإشعارات',
+        title: AppStrings.notifications(context), // ✅
         showBackButton: true,
         actions: [
+          // زر تحديث العد
+          ValueListenableBuilder<int>(
+            valueListenable: _unreadCountNotifier,
+            builder: (context, count, child) {
+              if (count > 0) {
+                return Badge(
+                  label: Text('$count'),
+                  child: IconButton(
+                    icon: const Icon(Icons.notifications),
+                    onPressed: () => _loadNotifications(refresh: true),
+                    tooltip: AppStrings.refreshNotifications(context), // ✅
+                  ),
+                );
+              }
+              return IconButton(
+                icon: const Icon(Icons.notifications),
+                onPressed: () => _loadNotifications(refresh: true),
+                tooltip: AppStrings.refreshNotifications(context), // ✅
+              );
+            },
+          ),
           // زر تعليم الكل كمقروء
           IconButton(
             icon: const Icon(Icons.mark_email_read),
             onPressed: _markAllAsRead,
-            tooltip: 'تعليم الكل كمقروء',
+            tooltip: AppStrings.markAllAsRead(context), // ✅
           ),
           // زر حذف الكل
           IconButton(
             icon: const Icon(Icons.delete_sweep),
             onPressed: _clearAllNotifications,
-            tooltip: 'حذف الكل',
+            tooltip: AppStrings.deleteAll(context), // ✅
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // فلاتر
-          _buildFiltersSection(),
+      body: DashboardPageBackground(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: Column(
+                children: [
+                  // فلاتر
+                  _buildFiltersSection(),
 
-          // رسالة الخطأ
-          if (_errorMessage != null)
-            _buildErrorMessage(),
+                  // رسالة الخطأ
+                  if (_errorMessage != null) _buildErrorMessage(),
 
-          // إحصائيات
-          _buildStatsSection(),
+                  // إحصائيات
+                  _buildStatsSection(),
 
-          // قائمة الإشعارات
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredNotifications.isEmpty
-                ? _buildEmptyState()
-                : _buildNotificationsList(),
+                  // قائمة الإشعارات
+                  Expanded(
+                    child: _isLoading
+                        ? LoadingScreen(message: AppStrings.loading(context))
+                        : _filteredNotifications.isEmpty
+                            ? _buildEmptyState()
+                            : _buildNotificationsList(),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildFiltersSection() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       color: Colors.white,
       child: Column(
         children: [
           // فلترة حالة القراءة
           Row(
             children: [
-              const Text('الحالة:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                AppStrings.status(context), // ✅
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(width: 12),
               Wrap(
                 spacing: 8,
                 children: [
                   FilterChip(
-                    label: const Text('الكل'),
+                    label: Text(AppStrings.all(context)), // ✅
                     selected: _selectedFilter == 'all',
                     onSelected: (selected) {
                       setState(() {
@@ -408,7 +580,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     },
                   ),
                   FilterChip(
-                    label: const Text('غير المقروء'),
+                    label: Text(AppStrings.unread(context)), // ✅
                     selected: _selectedFilter == 'unread',
                     onSelected: (selected) {
                       setState(() {
@@ -417,11 +589,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       });
                     },
                     backgroundColor: _selectedFilter == 'unread'
-                        ? AppColors.primary.withOpacity(0.1)
+                        ? AppColors.primary.withValues(alpha: 0.1)
                         : null,
                   ),
                   FilterChip(
-                    label: const Text('المقروء'),
+                    label: Text(AppStrings.read(context)), // ✅
                     selected: _selectedFilter == 'read',
                     onSelected: (selected) {
                       setState(() {
@@ -435,12 +607,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
             ],
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
 
           // فلترة النوع
           Row(
             children: [
-              const Text('النوع:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                AppStrings.type(context), // ✅
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: SingleChildScrollView(
@@ -449,7 +624,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     spacing: 8,
                     children: [
                       FilterChip(
-                        label: const Text('الكل'),
+                        label: Text(AppStrings.all(context)), // ✅
                         selected: _selectedType == 'all',
                         onSelected: (selected) {
                           setState(() {
@@ -459,7 +634,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         },
                       ),
                       FilterChip(
-                        label: const Text('مناقصات'),
+                        label: Text(AppStrings.tenders(context)), // ✅
                         selected: _selectedType == 'tender',
                         onSelected: (selected) {
                           setState(() {
@@ -468,11 +643,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           });
                         },
                         backgroundColor: _selectedType == 'tender'
-                            ? AppColors.primary.withOpacity(0.1)
+                            ? AppColors.primary.withValues(alpha: 0.1)
                             : null,
                       ),
                       FilterChip(
-                        label: const Text('عروض'),
+                        label: Text(AppStrings.bids(context)), // ✅
                         selected: _selectedType == 'bid',
                         onSelected: (selected) {
                           setState(() {
@@ -481,11 +656,37 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           });
                         },
                         backgroundColor: _selectedType == 'bid'
-                            ? AppColors.secondary.withOpacity(0.1)
+                            ? AppColors.secondary.withValues(alpha: 0.1)
                             : null,
                       ),
                       FilterChip(
-                        label: const Text('دفعات'),
+                        label: Text(AppStrings.newBids(context)), // ✅
+                        selected: _selectedType == 'bid_submitted',
+                        onSelected: (selected) {
+                          setState(() {
+                            _selectedType = 'bid_submitted';
+                            _applyFilters();
+                          });
+                        },
+                        backgroundColor: _selectedType == 'bid_submitted'
+                            ? AppColors.info.withValues(alpha: 0.1)
+                            : null,
+                      ),
+                      FilterChip(
+                        label: Text(AppStrings.bidWon(context)), // ✅
+                        selected: _selectedType == 'bid_won',
+                        onSelected: (selected) {
+                          setState(() {
+                            _selectedType = 'bid_won';
+                            _applyFilters();
+                          });
+                        },
+                        backgroundColor: _selectedType == 'bid_won'
+                            ? AppColors.success.withValues(alpha: 0.1)
+                            : null,
+                      ),
+                      FilterChip(
+                        label: Text(AppStrings.payments(context)), // ✅
                         selected: _selectedType == 'payment',
                         onSelected: (selected) {
                           setState(() {
@@ -494,11 +695,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           });
                         },
                         backgroundColor: _selectedType == 'payment'
-                            ? AppColors.success.withOpacity(0.1)
+                            ? AppColors.success.withValues(alpha: 0.1)
                             : null,
                       ),
                       FilterChip(
-                        label: const Text('نظام'),
+                        label: Text(AppStrings.system(context)), // ✅
                         selected: _selectedType == 'system',
                         onSelected: (selected) {
                           setState(() {
@@ -507,11 +708,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           });
                         },
                         backgroundColor: _selectedType == 'system'
-                            ? AppColors.info.withOpacity(0.1)
+                            ? AppColors.info.withValues(alpha: 0.1)
                             : null,
                       ),
                       FilterChip(
-                        label: const Text('تنبيهات'),
+                        label: Text(AppStrings.alerts(context)), // ✅
                         selected: _selectedType == 'alert',
                         onSelected: (selected) {
                           setState(() {
@@ -520,7 +721,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           });
                         },
                         backgroundColor: _selectedType == 'alert'
-                            ? AppColors.error.withOpacity(0.1)
+                            ? AppColors.error.withValues(alpha: 0.1)
                             : null,
                       ),
                     ],
@@ -536,14 +737,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _buildStatsSection() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       color: AppColors.background,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildStatItem('الإجمالي', '$_totalNotifications'),
-          _buildStatItem('غير مقروء', '$_unreadCount', color: AppColors.primary),
-          _buildStatItem('مقروء', '${_totalNotifications - _unreadCount}', color: AppColors.success),
+          _buildStatItem(
+              AppStrings.total(context), '$_totalNotifications'), // ✅
+          _buildStatItem(AppStrings.unread(context), '$_unreadCount',
+              color: AppColors.primary), // ✅
+          _buildStatItem(
+              AppStrings.read(context), '${_totalNotifications - _unreadCount}',
+              color: AppColors.success), // ✅
         ],
       ),
     );
@@ -555,16 +760,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
         Text(
           value,
           style: TextStyle(
-            fontSize: 20,
+            fontSize: 17,
             fontWeight: FontWeight.bold,
             color: color ?? AppColors.gray,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           title,
-          style: TextStyle(
-            fontSize: 12,
+          style: const TextStyle(
+            fontSize: 11,
             color: AppColors.gray,
           ),
         ),
@@ -577,9 +782,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.error.withOpacity(0.1),
+        color: AppColors.error.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withOpacity(0.3)),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -589,9 +794,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'حدث خطأ',
-                  style: TextStyle(
+                Text(
+                  AppStrings.errorOccurred(context), // ✅
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: AppColors.error,
                   ),
@@ -606,7 +811,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
           TextButton(
             onPressed: () => _loadNotifications(refresh: true),
-            child: const Text('إعادة المحاولة'),
+            child: Text(AppStrings.retry(context)), // ✅
           ),
         ],
       ),
@@ -614,57 +819,42 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.notifications_off,
-            size: 80,
-            color: AppColors.gray.withOpacity(0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'لا توجد إشعارات',
-            style: TextStyle(
-              color: AppColors.gray,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _selectedFilter == 'unread'
-                ? 'لا توجد إشعارات غير مقروءة'
-                : _selectedFilter == 'read'
-                ? 'لا توجد إشعارات مقروءة'
-                : 'سوف تظهر إشعاراتك هنا',
-            style: TextStyle(
-              color: AppColors.gray,
-              fontSize: 14,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton.icon(
-            onPressed: () => _loadNotifications(refresh: true),
-            icon: const Icon(Icons.refresh),
-            label: const Text('تحديث'),
-          ),
-        ],
-      ),
+    final subtitle = _selectedFilter == 'unread'
+        ? AppStrings.noUnreadNotifications(context)
+        : _selectedFilter == 'read'
+            ? AppStrings.noReadNotifications(context)
+            : _selectedType != 'all'
+                ? '${AppStrings.noNotificationsOfType(context)} ${_getNotificationTypeText(_selectedType)}'
+                : AppStrings.notificationsWillAppearHere(context);
+
+    return EmptyState(
+      icon: Icons.notifications_off_outlined,
+      title: AppStrings.noNotifications(context),
+      subtitle: subtitle,
+      actionText: AppStrings.refresh(context),
+      onAction: () => _loadNotifications(refresh: true),
     );
   }
 
   Widget _buildNotificationsList() {
     return RefreshIndicator(
       onRefresh: () => _loadNotifications(refresh: true),
+      color: AppColors.primary,
       child: ListView.builder(
+        controller: _scrollController,
         padding: const EdgeInsets.all(16),
-        itemCount: _filteredNotifications.length + (_hasMore ? 1 : 0),
+        itemCount: _filteredNotifications.length +
+            (_isLoadingMore ? 1 : 0) +
+            (_hasMore && !_isLoadingMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == _filteredNotifications.length) {
-            return _buildLoadMoreButton();
+            if (_isLoadingMore) {
+              return _buildLoadingIndicator();
+            }
+            if (_hasMore) {
+              return _buildLoadMoreButton();
+            }
+            return const SizedBox();
           }
 
           final notification = _filteredNotifications[index];
@@ -675,35 +865,42 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Widget _buildNotificationCard(NotificationModel notification) {
+    final isNewNotification = notification.type == 'bid_submitted' ||
+        notification.type == 'bid_won' ||
+        !notification.isRead;
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: notification.isRead ? 0 : 2,
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: isNewNotification ? 2 : 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: notification.isRead
-              ? Colors.transparent
-              : _getNotificationColor(notification.type).withOpacity(0.3),
-          width: notification.isRead ? 0 : 2,
+          color: isNewNotification
+              ? _getNotificationColor(notification.type).withValues(alpha: 0.3)
+              : Colors.transparent,
+          width: isNewNotification ? 2 : 0,
         ),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         leading: Container(
-          width: 50,
-          height: 50,
+          width: 42,
+          height: 42,
           decoration: BoxDecoration(
-            color: _getNotificationColor(notification.type).withOpacity(0.1),
+            color:
+                _getNotificationColor(notification.type).withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(25),
             border: Border.all(
-              color: _getNotificationColor(notification.type).withOpacity(0.3),
+              color: _getNotificationColor(notification.type)
+                  .withValues(alpha: 0.3),
               width: 2,
             ),
           ),
           child: Icon(
             _getNotificationIcon(notification.type),
             color: _getNotificationColor(notification.type),
-            size: 24,
+            size: 20,
           ),
         ),
         title: Row(
@@ -712,9 +909,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
               child: Text(
                 notification.title,
                 style: TextStyle(
-                  fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold,
-                  fontSize: 16,
-                  color: notification.isRead ? AppColors.gray : Colors.black87,
+                  fontWeight:
+                      isNewNotification ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 14,
+                  color: isNewNotification ? Colors.black87 : AppColors.gray,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -738,8 +936,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
             Text(
               notification.message,
               style: TextStyle(
-                color: notification.isRead ? AppColors.gray : AppColors.darkGray,
-                fontSize: 14,
+                color: isNewNotification ? AppColors.darkGray : AppColors.gray,
+                fontSize: 13,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -748,9 +946,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: _getNotificationColor(notification.type).withOpacity(0.1),
+                    color: _getNotificationColor(notification.type)
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -765,7 +965,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 const Spacer(),
                 Text(
                   notification.formattedTime,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: AppColors.gray,
                     fontSize: 12,
                   ),
@@ -777,21 +977,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
         trailing: PopupMenuButton(
           itemBuilder: (context) => [
             PopupMenuItem(
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.mark_email_read, size: 20),
-                  SizedBox(width: 8),
-                  Text('تعليم كمقروء'),
+                  const Icon(Icons.mark_email_read, size: 20),
+                  const SizedBox(width: 8),
+                  Text(AppStrings.markAsRead(context)), // ✅
                 ],
               ),
               onTap: () => _markAsRead(notification.id),
             ),
             PopupMenuItem(
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.delete, size: 20, color: AppColors.error),
-                  SizedBox(width: 8),
-                  Text('حذف', style: TextStyle(color: AppColors.error)),
+                  const Icon(Icons.delete, size: 20, color: AppColors.error),
+                  const SizedBox(width: 8),
+                  Text(AppStrings.delete(context),
+                      style: const TextStyle(color: AppColors.error)), // ✅
                 ],
               ),
               onTap: () => _deleteNotification(notification.id),
@@ -803,15 +1004,33 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+  Widget _buildLoadingIndicator() {
+    return const Padding(
+      padding: EdgeInsets.all(16),
+      child: Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
+  }
+
   Widget _buildLoadMoreButton() {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Center(
-        child: _isLoadingMore
-            ? const CircularProgressIndicator()
-            : ElevatedButton(
-          onPressed: () => _loadNotifications(),
-          child: const Text('تحميل المزيد'),
+        child: ElevatedButton(
+          onPressed: _loadMoreNotifications,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.expand_more),
+              const SizedBox(width: 8),
+              Text(AppStrings.loadMore(context)), // ✅
+            ],
+          ),
         ),
       ),
     );

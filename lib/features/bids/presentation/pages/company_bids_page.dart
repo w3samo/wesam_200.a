@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/bid_service.dart';
 import 'package:tenders_platform/shared/models/bid_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
@@ -65,10 +65,7 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
         // حساب الإحصائيات محلياً
         _calculateStats();
       });
-
     } catch (e) {
-      print('❌ خطأ في تحميل العروض: $e');
-
       if (!mounted) return;
 
       setState(() {
@@ -126,7 +123,9 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
       if (_selectedFilter == 'all') return true;
       if (_selectedFilter == 'pending') return bid.isPending;
       if (_selectedFilter == 'accepted') return bid.isAccepted;
-      if (_selectedFilter == 'rejected') return !bid.isPending && !bid.isAccepted;
+      if (_selectedFilter == 'rejected') {
+        return !bid.isPending && !bid.isAccepted;
+      }
       return true;
     }).toList();
   }
@@ -148,13 +147,13 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: CustomAppBar(
-        title: 'عروض مناقصاتي',
+        title: AppStrings.companyBids(context), // ✅
         showBackButton: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.black),
             onPressed: _refreshData,
-            tooltip: 'تحديث',
+            tooltip: AppStrings.refresh(context), // ✅
           ),
         ],
       ),
@@ -164,15 +163,15 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const LoadingScreen(message: 'جاري تحميل العروض...');
+      return LoadingScreen(message: AppStrings.loadingBids(context)); // ✅
     }
 
     if (_hasError) {
       return EmptyState(
         icon: Icons.error_outline,
-        title: 'حدث خطأ',
+        title: AppStrings.errorOccurred(context), // ✅
         subtitle: _errorMessage,
-        actionText: 'إعادة المحاولة',
+        actionText: AppStrings.retry(context), // ✅
         onAction: _refreshData,
       );
     }
@@ -185,20 +184,20 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
             controller: _searchController,
             onChanged: _onSearch,
             decoration: InputDecoration(
-              hintText: 'بحث في العروض...',
+              hintText: AppStrings.searchBids(context), // ✅
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  _searchController.clear();
-                  _onSearch('');
-                },
-              )
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        _onSearch('');
+                      },
+                    )
                   : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: AppColors.lightGray),
+                borderSide: const BorderSide(color: AppColors.lightGray),
               ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
@@ -207,31 +206,28 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
             ),
           ),
         ),
-
         _buildStatsSection(),
-
         _buildFiltersSection(),
-
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refreshData,
             color: AppColors.primary,
             child: _bids.isEmpty
                 ? EmptyState(
-              icon: Icons.request_quote_outlined,
-              title: 'لا توجد عروض',
-              subtitle: 'لم يتم تقديم أي عروض على مناقصاتك بعد',
-              actionText: 'تحديث',
-              onAction: _refreshData,
-            )
+                    icon: Icons.request_quote_outlined,
+                    title: AppStrings.noBids(context), // ✅
+                    subtitle: AppStrings.noBidsOnTenders(context), // ✅
+                    actionText: AppStrings.refresh(context), // ✅
+                    onAction: _refreshData,
+                  )
                 : ListView.builder(
-              itemCount: _filteredBids.length,
-              padding: const EdgeInsets.all(16),
-              itemBuilder: (context, index) {
-                final bid = _filteredBids[index];
-                return _buildBidCard(bid);
-              },
-            ),
+                    itemCount: _filteredBids.length,
+                    padding: const EdgeInsets.all(16),
+                    itemBuilder: (context, index) {
+                      final bid = _filteredBids[index];
+                      return _buildBidCard(bid);
+                    },
+                  ),
           ),
         ),
       ],
@@ -241,26 +237,26 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
   Widget _buildStatsSection() {
     return Container(
       padding: const EdgeInsets.all(16),
-      color: AppColors.primary.withOpacity(0.05),
+      color: AppColors.primary.withValues(alpha: 0.05),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _buildStatItem(
-                'إجمالي العروض',
+                AppStrings.totalBids(context), // ✅
                 _stats['total'].toString(),
                 Icons.list_alt,
                 AppColors.primary,
               ),
               _buildStatItem(
-                'قيد المراجعة',
+                AppStrings.pendingReview(context), // ✅
                 _stats['pending'].toString(),
                 Icons.pending,
                 AppColors.warning,
               ),
               _buildStatItem(
-                'مقبولة',
+                AppStrings.accepted(context), // ✅
                 _stats['accepted'].toString(),
                 Icons.check_circle,
                 AppColors.success,
@@ -272,14 +268,14 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _buildStatItem(
-                'مناقصات',
+                AppStrings.tenders(context), // ✅
                 _stats['tenders'].toString(),
                 Icons.assignment,
                 AppColors.info,
               ),
               _buildStatItem(
-                'متوسط السعر',
-                '${(_stats['avgAmount'] as double).toStringAsFixed(0)} ₪',
+                AppStrings.averagePrice(context), // ✅
+                '${(_stats['avgAmount'] as double).toStringAsFixed(0)} شيكل',
                 Icons.attach_money,
                 AppColors.secondary,
               ),
@@ -291,23 +287,24 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
     );
   }
 
-  Widget _buildStatItem(String label, String value, IconData icon, Color color) {
+  Widget _buildStatItem(
+      String label, String value, IconData icon, Color color) {
     return Column(
       children: [
         Container(
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Icon(icon, color: color, size: 24),
         ),
         const SizedBox(height: 8),
         Text(
           value,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
             color: AppColors.black,
@@ -315,7 +312,7 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
         ),
         Text(
           label,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12,
             color: AppColors.gray,
           ),
@@ -326,10 +323,26 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
 
   Widget _buildFiltersSection() {
     final filters = [
-      {'value': 'all', 'label': 'الكل', 'color': AppColors.primary},
-      {'value': 'pending', 'label': 'قيد المراجعة', 'color': AppColors.warning},
-      {'value': 'accepted', 'label': 'مقبول', 'color': AppColors.success},
-      {'value': 'rejected', 'label': 'مرفوض', 'color': AppColors.error},
+      {
+        'value': 'all',
+        'label': AppStrings.all(context),
+        'color': AppColors.primary
+      }, // ✅
+      {
+        'value': 'pending',
+        'label': AppStrings.pendingReview(context),
+        'color': AppColors.warning
+      }, // ✅
+      {
+        'value': 'accepted',
+        'label': AppStrings.accepted(context),
+        'color': AppColors.success
+      }, // ✅
+      {
+        'value': 'rejected',
+        'label': AppStrings.rejected(context),
+        'color': AppColors.error
+      }, // ✅
     ];
 
     return SingleChildScrollView(
@@ -342,19 +355,22 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
             padding: const EdgeInsets.only(right: 8),
             child: FilterChip(
               selected: isSelected,
-              onSelected: (selected) => _onFilterChanged(filter['value'] as String),
+              onSelected: (selected) =>
+                  _onFilterChanged(filter['value'] as String),
               label: Text(
                 filter['label'] as String,
                 style: TextStyle(
-                  color: isSelected ? AppColors.white : filter['color'] as Color,
+                  color:
+                      isSelected ? AppColors.white : filter['color'] as Color,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               selectedColor: filter['color'] as Color,
-              backgroundColor: (filter['color'] as Color).withOpacity(0.1),
+              backgroundColor:
+                  (filter['color'] as Color).withValues(alpha: 0.1),
               checkmarkColor: AppColors.white,
               side: BorderSide(
-                color: (filter['color'] as Color).withOpacity(0.3),
+                color: (filter['color'] as Color).withValues(alpha: 0.3),
               ),
             ),
           );
@@ -386,8 +402,8 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          bid.tender?.title ?? 'مناقصة',
-                          style: TextStyle(
+                          bid.tender?.title ?? AppStrings.tender(context), // ✅
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: AppColors.black,
@@ -397,8 +413,8 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          bid.user?.name ?? 'مورد',
-                          style: TextStyle(
+                          bid.user?.name ?? AppStrings.provider(context), // ✅
+                          style: const TextStyle(
                             fontSize: 14,
                             color: AppColors.gray,
                           ),
@@ -406,14 +422,14 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                       ],
                     ),
                   ),
-
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: _getBidStatusColor(bid.status).withOpacity(0.1),
+                      color:
+                          _getBidStatusColor(bid.status).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -427,20 +443,20 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 16),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildDetailItem(
                     Icons.attach_money,
-                    '${bid.financialAmount.toStringAsFixed(0)} ₪',
+                    bid.currency != null
+                        ? '${bid.financialAmount.toStringAsFixed(0)} ${_getCurrencySymbol(bid.currency)}'
+                        : '${bid.financialAmount.toStringAsFixed(0)} شيكل',
                     AppColors.primary,
                   ),
                   _buildDetailItem(
                     Icons.calendar_today,
-                    '${bid.durationDays} يوم',
+                    '${bid.durationDays} ${AppStrings.days(context)}', // ✅
                     AppColors.info,
                   ),
                   _buildDetailItem(
@@ -450,21 +466,19 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 16),
-
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => _navigateToBidDetails(bid.id),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: AppColors.primary),
+                        side: const BorderSide(color: AppColors.primary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text('تفاصيل العرض'),
+                      child: Text(AppStrings.bidDetails(context)), // ✅
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -472,7 +486,7 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                     child: ElevatedButton(
                       onPressed: () => _navigateToTenderBids(
                         bid.tenderId,
-                        bid.tender?.title ?? 'المناقصة',
+                        bid.tender?.title ?? AppStrings.tender(context), // ✅
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.secondary,
@@ -481,7 +495,7 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text('كل عروض المناقصة'),
+                      child: Text(AppStrings.allTenderBids(context)), // ✅
                     ),
                   ),
                 ],
@@ -500,7 +514,7 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
         const SizedBox(height: 4),
         Text(
           text,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12,
             color: AppColors.black,
             fontWeight: FontWeight.w500,
@@ -515,24 +529,24 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
     final difference = now.difference(date);
 
     if (difference.inDays > 30) {
-      return '${difference.inDays ~/ 30} شهر';
+      return '${difference.inDays ~/ 30} ${AppStrings.month(context)}'; // ✅
     } else if (difference.inDays > 0) {
-      return '${difference.inDays} يوم';
+      return '${difference.inDays} ${AppStrings.day(context)}'; // ✅
     } else if (difference.inHours > 0) {
-      return '${difference.inHours} ساعة';
+      return '${difference.inHours} ${AppStrings.hour(context)}'; // ✅
     } else {
-      return 'الآن';
+      return AppStrings.now(context); // ✅
     }
   }
 
   String _getBidStatusText(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return 'قيد المراجعة';
+        return AppStrings.pendingReview(context); // ✅
       case 'accepted':
-        return 'مقبول';
+        return AppStrings.accepted(context); // ✅
       case 'rejected':
-        return 'مرفوض';
+        return AppStrings.rejected(context); // ✅
       default:
         return status;
     }
@@ -549,5 +563,21 @@ class _CompanyBidsPageState extends State<CompanyBidsPage> {
       default:
         return AppColors.gray;
     }
+  }
+
+  // دالة مساعدة لتحويل اسم العملة إلى رمز
+  String _getCurrencySymbol(String? currency) {
+    if (currency == null || currency.isEmpty) return 'شيكل';
+    if (currency.toLowerCase().contains('دولار') ||
+        currency.toLowerCase().contains('dollar') ||
+        currency.toLowerCase().contains('\$')) {
+      return '\$';
+    }
+    if (currency.toLowerCase().contains('شيكل') ||
+        currency.toLowerCase().contains('shekel') ||
+        currency.toLowerCase().contains('شيكل')) {
+      return 'شيكل';
+    }
+    return 'شيكل';
   }
 }

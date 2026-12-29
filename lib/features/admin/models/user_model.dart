@@ -1,5 +1,6 @@
 // lib/features/admin/models/user_model.dart
 import 'package:flutter/material.dart';
+import 'package:tenders_platform/core/constants/colors.dart';
 
 enum UserStatus { active, pending, blocked, suspended }
 
@@ -72,20 +73,6 @@ class AdminUser {
       }
     }
 
-    UserStatus safeStatus(dynamic value) {
-      final statusStr = safeString(value);
-      switch (statusStr) {
-        case 'active':
-          return UserStatus.active;
-        case 'blocked':
-          return UserStatus.blocked;
-        case 'suspended':
-          return UserStatus.suspended;
-        default:
-          return UserStatus.pending;
-      }
-    }
-
     double? safeDouble(dynamic value) {
       if (value == null) return null;
       if (value is double) return value;
@@ -131,9 +118,9 @@ class AdminUser {
   Color get typeColor {
     switch (type) {
       case 'admin':
-        return Colors.purple;
+        return AppColors.primary;
       case 'company':
-        return Colors.blue;
+        return const Color(0xFF0F5392);
       case 'provider':
         return Colors.green;
       default:
@@ -146,7 +133,7 @@ class AdminUser {
       case 'admin':
         return 'مدير النظام';
       case 'company':
-        return 'شركة';
+        return 'طالب خدمة';
       case 'provider':
         return 'مزود';
       default:

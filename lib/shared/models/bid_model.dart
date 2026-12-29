@@ -1,141 +1,223 @@
-// lib/shared/models/bid_model.dart
 import 'package:equatable/equatable.dart';
-import 'tender_model.dart';
-import 'user_model.dart';
+import 'tender_model.dart'; // استيراد TenderModel
+
+class User {
+  final int id;
+  final String name;
+  final String? email;
+  final String? phone;
+  final String? companyName;
+  final bool isVerified;
+
+  User({
+    required this.id,
+    required this.name,
+    this.email,
+    this.phone,
+    this.companyName,
+    this.isVerified = false,
+  });
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    final certificationStatus =
+        json['certification_status']?.toString().toLowerCase();
+    final verifiedRaw = json['is_verified'];
+    final certifiedRaw = json['is_certified'];
+    final isVerified = verifiedRaw == true ||
+        verifiedRaw == 1 ||
+        certifiedRaw == true ||
+        certifiedRaw == 1 ||
+        certificationStatus == 'approved' ||
+        certificationStatus == 'verified';
+
+    return User(
+      id: json['id'] as int? ?? 0,
+      name: json['name']?.toString() ?? 'غير معروف',
+      email: json['email']?.toString(),
+      phone: json['phone']?.toString(),
+      companyName: json['company_name']?.toString(),
+      isVerified: isVerified,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'company_name': companyName,
+        'is_verified': isVerified,
+      };
+}
 
 class BidModel extends Equatable {
   final int id;
   final int tenderId;
-  final TenderModel? tender;
   final int userId;
-  final UserModel? user;
   final double financialAmount;
-  final String technicalProposal;
   final int durationDays;
-  final String? notes;
-  final bool isSelected;
+  final String proposal;
+  final String technicalProposal;
+  final String notes;
+  final String status;
+  final String? currency;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final User? user;
+  final TenderModel? tender;
+  final bool? isSelected;
+  final bool? isWinning;
 
   const BidModel({
     required this.id,
     required this.tenderId,
-    this.tender,
     required this.userId,
-    this.user,
     required this.financialAmount,
-    required this.technicalProposal,
     required this.durationDays,
-    this.notes,
-    required this.isSelected,
+    required this.proposal,
+    required this.technicalProposal,
+    required this.notes,
+    required this.status,
+    this.currency,
     required this.createdAt,
     required this.updatedAt,
+    this.user,
+    this.tender,
+    this.isSelected,
+    this.isWinning,
   });
-
-  // دالة مساعدة للتحويل الآمن إلى int
-  static int _safeInt(dynamic value, [int defaultValue = 0]) {
-    if (value == null) return defaultValue;
-    if (value is int) return value;
-    if (value is String) {
-      final parsed = int.tryParse(value);
-      return parsed ?? defaultValue;
-    }
-    if (value is double) return value.toInt();
-    if (value is num) return value.toInt();
-    return defaultValue;
-  }
-
-  // دالة مساعدة للتحويل الآمن إلى double
-  static double _safeDouble(dynamic value, [double defaultValue = 0.0]) {
-    if (value == null) return defaultValue;
-    if (value is double) return value;
-    if (value is int) return value.toDouble();
-    if (value is String) {
-      final cleanValue = value.replaceAll(',', '').trim();
-      final parsed = double.tryParse(cleanValue);
-      return parsed ?? defaultValue;
-    }
-    if (value is num) return value.toDouble();
-    return defaultValue;
-  }
-
-  // دالة مساعدة للتحويل الآمن إلى String
-  static String _safeString(dynamic value, [String defaultValue = '']) {
-    if (value == null) return defaultValue;
-    return value.toString();
-  }
-
-  // دالة مساعدة للتحويل الآمن إلى bool
-  static bool _safeBool(dynamic value, [bool defaultValue = false]) {
-    if (value == null) return defaultValue;
-    if (value is bool) return value;
-    if (value is int) return value == 1;
-    if (value is String) {
-      return value.toLowerCase() == 'true' || value == '1';
-    }
-    return defaultValue;
-  }
-
-  // دالة مساعدة للتحويل الآمن إلى DateTime
-  static DateTime _safeDateTime(dynamic value, [DateTime? defaultValue]) {
-    if (value == null) return defaultValue ?? DateTime.now();
-    if (value is DateTime) return value;
-    if (value is String) {
-      final parsed = DateTime.tryParse(value);
-      return parsed ?? defaultValue ?? DateTime.now();
-    }
-    return defaultValue ?? DateTime.now();
-  }
-
-  factory BidModel.fromJson(Map<String, dynamic> json) {
+// أضف هذه الدالة داخل class BidModel
+  BidModel copyWith({
+    int? id,
+    int? tenderId,
+    int? userId,
+    double? financialAmount,
+    int? durationDays,
+    String? proposal,
+    String? technicalProposal,
+    String? notes,
+    String? status,
+    String? currency,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    User? user,
+    TenderModel? tender,
+    bool? isSelected,
+    bool? isWinning,
+  }) {
     return BidModel(
-      id: _safeInt(json['id']),
-      tenderId: _safeInt(json['tender_id']),
-      tender: json['tender'] != null && json['tender'] is Map<String, dynamic>
-          ? TenderModel.fromJson(json['tender'] as Map<String, dynamic>)
-          : null,
-      userId: _safeInt(json['user_id']),
-      user: json['user'] != null && json['user'] is Map<String, dynamic>
-          ? UserModel.fromJson(json['user'] as Map<String, dynamic>)
-          : null,
-      financialAmount: _safeDouble(json['financial_amount']),
-      technicalProposal: _safeString(json['technical_proposal']),
-      durationDays: _safeInt(json['duration_days']),
-      notes: json['notes'] != null ? _safeString(json['notes']) : null,
-      isSelected: _safeBool(json['is_selected']),
-      createdAt: _safeDateTime(json['created_at']),
-      updatedAt: _safeDateTime(json['updated_at']),
+      id: id ?? this.id,
+      tenderId: tenderId ?? this.tenderId,
+      userId: userId ?? this.userId,
+      financialAmount: financialAmount ?? this.financialAmount,
+      durationDays: durationDays ?? this.durationDays,
+      proposal: proposal ?? this.proposal,
+      technicalProposal: technicalProposal ?? this.technicalProposal,
+      notes: notes ?? this.notes,
+      status: status ?? this.status,
+      currency: currency ?? this.currency,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      user: user ?? this.user,
+      tender: tender ?? this.tender,
+      isSelected: isSelected ?? this.isSelected,
+      isWinning: isWinning ?? this.isWinning,
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'tender_id': tenderId,
-      'user_id': userId,
-      'financial_amount': financialAmount,
-      'technical_proposal': technicalProposal,
-      'duration_days': durationDays,
-      'notes': notes,
-      'is_selected': isSelected,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-      if (tender != null) 'tender': tender!.toJson(),
-      if (user != null) 'user': user!.toJson(),
-    };
+  factory BidModel.fromJson(Map<String, dynamic> json) {
+    // دوال مساعدة
+    int safeInt(dynamic value) {
+      if (value == null) return 0;
+      if (value is int) return value;
+      if (value is double) return value.toInt();
+      if (value is String) return int.tryParse(value) ?? 0;
+      return 0;
+    }
+
+    double safeDouble(dynamic value) {
+      if (value == null) return 0.0;
+      if (value is double) return value;
+      if (value is int) return value.toDouble();
+      if (value is String) return double.tryParse(value) ?? 0.0;
+      return 0.0;
+    }
+
+    DateTime safeDateTime(dynamic value) {
+      if (value == null) return DateTime.now();
+      if (value is DateTime) return value;
+      if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
+      return DateTime.now();
+    }
+
+    return BidModel(
+      id: safeInt(json['id']),
+      tenderId: safeInt(json['tender_id']),
+      userId: safeInt(json['user_id']),
+      financialAmount: safeDouble(json['financial_amount']),
+      durationDays: safeInt(json['duration_days']),
+      proposal: json['proposal']?.toString() ?? '',
+      technicalProposal: json['technical_proposal']?.toString() ??
+          json['proposal']?.toString() ??
+          '',
+      notes: json['notes']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'pending',
+      currency:
+          json['currency']?.toString() ?? json['currency_type']?.toString(),
+      createdAt: safeDateTime(json['created_at']),
+      updatedAt: safeDateTime(json['updated_at']),
+      user: json['user'] != null ? User.fromJson(json['user']) : null,
+      tender:
+          json['tender'] != null ? TenderModel.fromJson(json['tender']) : null,
+      isSelected: json['is_selected'] as bool? ?? false,
+      isWinning: json['is_winning'] as bool? ??
+          json['status'] == 'accepted' || json['status'] == 'awarded',
+    );
   }
 
-  String get status => isSelected ? 'accepted' : 'pending';
-  bool get isPending => !isSelected;
-  bool get isAccepted => isSelected;
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'tender_id': tenderId,
+        'user_id': userId,
+        'financial_amount': financialAmount,
+        'duration_days': durationDays,
+        'proposal': proposal,
+        'technical_proposal': technicalProposal,
+        'notes': notes,
+        'status': status,
+        'currency': currency,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
+        'user': user?.toJson(),
+        'tender': tender?.toJson(),
+        'is_selected': isSelected,
+        'is_winning': isWinning,
+      };
+
+  // Getters للتحقق من الحالة
+  bool get isPending => status == 'pending';
+  bool get isAccepted => status == 'accepted';
+  bool get isRejected => status == 'rejected';
+  bool get isAwarded => status == 'awarded';
+  bool get isWinningBid => isWinning == true || status == 'awarded';
 
   @override
   List<Object?> get props => [
-    id,
-    tenderId,
-    userId,
-    financialAmount,
-    isSelected,
-    createdAt,
-  ];
+        id,
+        tenderId,
+        userId,
+        financialAmount,
+        durationDays,
+        proposal,
+        technicalProposal,
+        notes,
+        status,
+        currency,
+        createdAt,
+        updatedAt,
+        user,
+        tender,
+        isSelected,
+        isWinning,
+      ];
 }

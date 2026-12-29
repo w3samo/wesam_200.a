@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tenders_platform/core/utils/open_url.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/constants/colors.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import '../../viewmodels/financial_viewmodel.dart';
@@ -56,7 +56,7 @@ class _FinancialTransactionsScreenState
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Text(AppStrings.manageFinancialTransactions(context)), // âœ…
           actions: [
@@ -710,11 +710,11 @@ class _FinancialTransactionsScreenState
 
   void _viewReceipt(FinancialTransaction transaction) async {
     try {
-// âœ… ط§ط³طھط®ط¯ط§ظ… ط§ظ„ط±ط§ط¨ط· ظ…ظ† ط§ظ„ظ€ transaction ط¥ط°ط§ ظƒط§ظ† ظ…ظˆط¬ظˆط¯ط§ظ‹
+// ✅ استخدام الرابط من الـ transaction إذا كان موجوداً
       String? receiptUrl = transaction.receiptUrl ?? transaction.bankReceipt;
 
       if (receiptUrl == null || receiptUrl.isEmpty) {
-// ط¥ط°ط§ ظ„ظ… ظٹظƒظ† ظ…ظˆط¬ظˆط¯ط§ظ‹طŒ ط¬ظ„ط¨ ط§ظ„ط±ط§ط¨ط· ظ…ظ† ط§ظ„ط®ط¯ظ…ط©
+// إذا لم يكن موجوداً، جلب الرابط من الخدمة
         final result = await _viewModel.getReceiptUrl(transaction.id);
         if (result.success && result.data != null) {
           receiptUrl = result.data!;
@@ -722,17 +722,17 @@ class _FinancialTransactionsScreenState
       }
 
       if (receiptUrl != null && receiptUrl.isNotEmpty) {
-// ط§ظ„طھط£ظƒط¯ ظ…ظ† ط£ظ† ط§ظ„ط±ط§ط¨ط· ظƒط§ظ…ظ„
+// التأكد من أن الرابط كامل
         if (!receiptUrl.startsWith('http')) {
           receiptUrl = '${ApiEndpoints.baseUrl}/storage/$receiptUrl';
         }
 
         if (kIsWeb) {
-// âœ… ظ„ظ„ظˆظٹط¨ - ظپطھط­ ظپظٹ ظ†ط§ظپط°ط© ط¬ط¯ظٹط¯ط©
+// ✅ للويب - فتح في نافذة جديدة
           await openUrl(receiptUrl);
         } else {
           if (!mounted) return;
-// âœ… ظ„ظ„ظ…ظˆط¨ط§ظٹظ„ - ط¹ط±ط¶ ظپظٹ Dialog
+// ✅ للموبايل - عرض في Dialog
           showDialog(
             context: context,
             builder: (context) => Dialog(
@@ -878,7 +878,7 @@ class _FinancialTransactionsScreenState
     }
   }
 
-  /// طھط­ظ…ظٹظ„ ط§ظ„ط¥ظٹطµط§ظ„
+  /// تحميل الإيصال
   Future<void> _downloadReceipt(int transactionId) async {
     try {
       final result = await _viewModel.downloadReceipt(transactionId);

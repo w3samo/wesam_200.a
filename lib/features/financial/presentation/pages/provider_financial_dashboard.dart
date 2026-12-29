@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/financial_service.dart';
 import 'package:tenders_platform/shared/models/financial_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
@@ -35,7 +35,7 @@ class _ProviderFinancialDashboardState
   bool _isLoading = true;
   bool _hasError = false;
 
-  // طھطµظپظٹط©
+  // تصفية
 
   @override
   void initState() {
@@ -52,11 +52,11 @@ class _ProviderFinancialDashboardState
     });
 
     try {
-      // 1. ط¬ظ„ط¨ ط§ظ„ط±طµظٹط¯ ظ…ط¨ط§ط´ط±ط© ظ…ظ† API ط§ظ„ط¬ط¯ظٹط¯
+      // 1. جلب الرصيد مباشرة من API الجديد
       final balanceData = await _financialService.getProviderBalance();
 
       if (balanceData.isNotEmpty) {
-        // ط¥ظ†ط´ط§ط، FinancialSummary ظ…ظ† ط§ظ„ط¨ظٹط§ظ†ط§طھ
+        // إنشاء FinancialSummary من البيانات
         _financialSummary = FinancialSummary(
           totalEarnings: (balanceData['total_earnings'] ?? 0).toDouble(),
           totalWithdrawals: (balanceData['total_withdrawals'] ?? 0).toDouble(),
@@ -74,7 +74,7 @@ class _ProviderFinancialDashboardState
             await _financialService.getProviderFinancialSummary();
       }
 
-      // 2. ط¬ظ„ط¨ ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ ط§ظ„ط£ط®ظٹط±ط©
+      // 2. جلب المعاملات الأخيرة
       _recentTransactions =
           await _financialService.getFinancialTransactions(perPage: 5);
 
@@ -205,7 +205,7 @@ class _ProviderFinancialDashboardState
 
                 Navigator.pop(context);
 
-                // ط¥ط±ط³ط§ظ„ ط·ظ„ط¨ ط§ظ„ط³ط­ط¨
+                // إرسال طلب السحب
                 try {
                   final success = await _financialService.requestWithdrawal(
                     amount,
@@ -289,19 +289,19 @@ class _ProviderFinancialDashboardState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ط§ظ„ظ…ط¨ظ„ط؛ ط§ظ„ظ…طھط§ط­
+            // المبلغ المتاح
             _buildAvailableBalanceCard(),
             const SizedBox(height: 20),
 
-            // ط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ط³ط±ظٹط¹ط©
+            // الإحصائيات السريعة
             _buildQuickStats(),
             const SizedBox(height: 20),
 
-            // ط§ظ„ط¥ط¬ط±ط§ط،ط§طھ ط§ظ„ط³ط±ظٹط¹ط©
+            // الإجراءات السريعة
             _buildQuickActions(),
             const SizedBox(height: 20),
 
-            // ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ ط§ظ„ط£ط®ظٹط±ط©
+            // المعاملات الأخيرة
             _buildRecentTransactions(),
             const SizedBox(height: 20),
           ],
@@ -371,15 +371,15 @@ class _ProviderFinancialDashboardState
   }
 
   Widget _buildAvailableBalanceCard() {
-    // ط­ط³ط§ط¨ ط§ظ„ط±طµظٹط¯ ط§ظ„ظƒظ„ظٹ (ط§ظ„ظ…ظƒطھظ…ظ„ + ط§ظ„ظ…ط¹ظ„ظ‚)
+    // حساب الرصيد الكلي (المكتمل + المعلق)
     final totalBalance =
         _financialSummary.availableBalance + _financialSummary.pendingAmount;
 
-    // طھط­ط¯ظٹط¯ ظ†ظˆط¹ ط§ظ„ظ…ط­طھظˆظ‰
+    // تحديد نوع المحتوى
     bool hasCompleted = _financialSummary.availableBalance > 0;
     bool hasPending = _financialSummary.pendingAmount > 0;
 
-    // طھط­ط¯ظٹط¯ ط¹ظ†ظˆط§ظ† ط§ظ„ط¨ط·ط§ظ‚ط©
+    // تحديد عنوان البطاقة
     String getCardTitle() {
       if (hasCompleted && hasPending) {
         return AppStrings.totalBalance(context); // âœ…
@@ -392,20 +392,20 @@ class _ProviderFinancialDashboardState
       }
     }
 
-    // طھط­ط¯ظٹط¯ ط§ظ„ط£ظ„ظˆط§ظ†
+    // تحديد الألوان
     Color getCardColor() {
       if (hasCompleted && hasPending) {
-        return const Color(0xFF0F5392); // ط£ط²ط±ظ‚ - ظ…ط®طھظ„ط·
+        return const Color(0xFF0F5392); // أزرق - مختلط
       } else if (hasCompleted) {
-        return const Color(0xFF4CAF50); // ط£ط®ط¶ط± - ظ…ظƒطھظ…ظ„ ظپظ‚ط·
+        return const Color(0xFF4CAF50); // أخضر - مكتمل فقط
       } else if (hasPending) {
-        return const Color(0xFFFF9800); // ط¨ط±طھظ‚ط§ظ„ظٹ - ظ…ط¹ظ„ظ‚ ظپظ‚ط·
+        return const Color(0xFFFF9800); // برتقالي - معلق فقط
       } else {
-        return const Color(0xFF9E9E9E); // ط±ظ…ط§ط¯ظٹ
+        return const Color(0xFF9E9E9E); // رمادي
       }
     }
 
-    // ط§ط®طھظٹط§ط± ط§ظ„ظ…ط¨ظ„ط؛ ظ„ظ„ط¹ط±ط¶ ط§ظ„ط±ط¦ظٹط³ظٹ
+    // اختيار المبلغ للعرض الرئيسي
     final displayBalance = totalBalance > 0 ? totalBalance : 0;
 
     return Container(
@@ -450,14 +450,14 @@ class _ProviderFinancialDashboardState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              // ط§ظ„ظ…ظƒط§ط³ط¨ ط§ظ„ط¥ط¬ظ…ط§ظ„ظٹط© (ظƒظ„ ط§ظ„ط¯ط®ظ„)
+              // المكاسب الإجمالية (كل الدخل)
               _buildBalanceInfo(
                 AppStrings.totalEarnings(context), // âœ…
                 '${_financialSummary.totalEarnings.toStringAsFixed(0)} شيكل',
                 Icons.attach_money,
               ),
 
-              // ط¹ط±ط¶ ط­ط³ط¨ ط§ظ„ط­ط§ظ„ط©
+              // عرض حسب الحالة
               if (hasPending)
                 _buildBalanceInfo(
                   AppStrings.pendingApproval(context), // âœ…
@@ -472,7 +472,7 @@ class _ProviderFinancialDashboardState
                   Icons.check_circle,
                 ),
 
-              // ط¥ط°ط§ ظ„ط§ ظٹظˆط¬ط¯ ظ…ط¹ظ„ظ‚ ظˆظ„ط§ ظ…ظƒطھظ…ظ„
+              // إذا لا يوجد معلق ولا مكتمل
               if (!hasPending && !hasCompleted)
                 _buildBalanceInfo(
                   AppStrings.transactionsCount(context), // âœ…

@@ -10,13 +10,13 @@ import '../../shared/models/invoice_model.dart';
 class FinancialService {
   final ApiClient _apiClient = ApiClient();
 
-  // ==================== ط¯ظˆط§ظ„ ط±ظپط¹ ط¥ط«ط¨ط§طھ ط§ظ„ط¯ظپط¹ (ظ…ط­ط¯ط«ط© ط¨ط§ظ„طھط³ظ„ط³ظ„ ط§ظ„ط¬ط¯ظٹط¯) ====================
+  // ==================== دوال رفع إثبات الدفع (محدثة بالتسلسل الجديد) ====================
 
-  // ًں”„ ط¯ط§ظ„ط© ط±ط¦ظٹط³ظٹط© ظ„ط±ظپط¹ ط¥ظٹطµط§ظ„ ط§ظ„ط¯ظپط¹ (طھط¯ط¹ظ… File ظ„ظ„ط¬ظˆط§ظ„ ظˆ Uint8List ظ„ظ„ظˆظٹط¨)
+  // 🔄 دالة رئيسية لرفع إيصال الدفع (تدعم File للجوال و Uint8List للويب)
   Future<Map<String, dynamic>> uploadPaymentProof({
     required int tenderId,
     required dynamic
-        receiptImage, // File ظ„ظ„ظ…ظˆط¨ط§ظٹظ„ ط£ظˆ Uint8List ظ„ظ„ظˆظٹط¨
+        receiptImage, // File للموبايل أو Uint8List للويب
     String bankReference = '',
     String notes = '',
     String? fileName,
@@ -27,7 +27,7 @@ class FinancialService {
         'notes': notes,
       });
 
-      // ط§ظ„طھط¹ط§ظ…ظ„ ظ…ط¹ ط§ظ„ظ…ظ„ظپ ط­ط³ط¨ ظ†ظˆط¹ظ‡
+      // التعامل مع الملف حسب نوعه
       if (receiptImage is File) {
         formData.files.add(MapEntry(
           'receipt_image',
@@ -47,12 +47,12 @@ class FinancialService {
           ),
         ));
       } else {
-        throw Exception('ظ†ظˆط¹ ط§ظ„ظ…ظ„ظپ ط؛ظٹط± ظ…ط¯ط¹ظˆظ…');
+        throw Exception('نوع الملف غير مدعوم');
       }
 
-      // ًں”¥ ط§ط³طھط®ط¯ط§ظ… endpoint ط§ظ„ط¬ط¯ظٹط¯
+      // 🔥 استخدام endpoint الجديد
       final response = await _apiClient.post(
-        ApiEndpoints.uploadPaymentProof(tenderId), // âœ… طµط­
+        ApiEndpoints.uploadPaymentProof(tenderId), // ✅ صح
         data: formData,
       );
 
@@ -64,13 +64,13 @@ class FinancialService {
         return data;
       }
 
-      throw Exception(data['message'] ?? 'ظپط´ظ„ ظپظٹ ط±ظپط¹ ط§ظ„ط¥ظٹطµط§ظ„');
+      throw Exception(data['message'] ?? 'فشل في رفع الإيصال');
     } catch (e) {
       rethrow;
     }
   }
 
-  // ًں”چ ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† طµظ„ط§ط­ظٹط© ط±ظپط¹ ط§ظ„ط¥ظٹطµط§ظ„
+  // 🔍 التحقق من صلاحية رفع الإيصال
   Future<Map<String, dynamic>> checkPaymentProofEligibility(
       int tenderId) async {
     try {
@@ -89,13 +89,13 @@ class FinancialService {
     } catch (e) {
       return {
         'can_upload': false,
-        'message': 'طھط¹ط°ط± ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ط§ظ„طµظ„ط§ط­ظٹط©',
+        'message': 'تعذر التحقق من الصلاحية',
         'current_status': 'unknown',
       };
     }
   }
 
-  // ًں“œ ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ طھط§ط±ظٹط® ط±ظپط¹ ط§ظ„ط¥ظٹطµط§ظ„ط§طھ ط§ظ„ط³ط§ط¨ظ‚ط©
+  // 📜 الحصول على تاريخ رفع الإيصالات السابقة
   Future<List<Map<String, dynamic>>> getPaymentProofHistory(
       int tenderId) async {
     try {
@@ -115,7 +115,7 @@ class FinancialService {
     }
   }
 
-  // ًں“‹ ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ طھظپط§طµظٹظ„ ط§ظ„ط±ظپط¶ ظپظٹ ط­ط§ظ„ط© payment_rejected
+  // 📋 الحصول على تفاصيل الرفض في حالة payment_rejected
   Future<Map<String, dynamic>> getRejectionDetails(int tenderId) async {
     try {
       final response = await _apiClient.get(
@@ -134,7 +134,7 @@ class FinancialService {
     }
   }
 
-  // ًں”چ ط¯ط§ظ„ط© ظ„ظ„طھط£ظƒط¯ ظ…ظ† ط¥ظ…ظƒط§ظ†ظٹط© ط¨ط¯ط، ط§ظ„طھظ†ظپظٹط°
+  // 🔍 دالة للتأكد من إمكانية بدء التنفيذ
   Future<Map<String, dynamic>> checkExecutionEligibility(int tenderId) async {
     try {
       final response = await _apiClient.get(
@@ -152,13 +152,13 @@ class FinancialService {
     } catch (e) {
       return {
         'can_start': false,
-        'message': 'طھط¹ط°ط± ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ط§ظ„طµظ„ط§ط­ظٹط©',
+        'message': 'تعذر التحقق من الصلاحية',
         'current_status': 'unknown',
       };
     }
   }
 
-  // ًںŒگ ط¯ط§ظ„ط© ط®ط§طµط© ظ„ظ„ظˆظٹط¨
+  // 🌐 دالة خاصة للويب
   Future<Map<String, dynamic>> uploadPaymentProofWeb({
     required int tenderId,
     required Uint8List imageBytes,
@@ -175,7 +175,7 @@ class FinancialService {
     );
   }
 
-  // ًں“± ط¯ط§ظ„ط© ط®ط§طµط© ظ„ظ„ط¬ظˆط§ظ„
+  // 📱 دالة خاصة للجوال
   Future<Response> uploadPaymentProofMobile({
     required int tenderId,
     required File receiptImage,
@@ -195,9 +195,9 @@ class FinancialService {
     );
   }
 
-  // ==================== ط¯ظˆط§ظ„ ط±ظپط¹ ط¥ط«ط¨ط§طھ ط§ظ„ط¯ظپط¹ (ط§ظ„ظ‚ط¯ظٹظ…ط© - ظ„ظ„ط­ظپط§ط¸ ط¹ظ„ظ‰ ط§ظ„طھظˆط§ظپظ‚) ====================
+  // ==================== دوال رفع إثبات الدفع (القديمة - للحفاظ على التوافق) ====================
 
-  // ط±ظپط¹ ط¥ظٹطµط§ظ„ ط§ظ„ط¯ظپط¹ (ط§ظ„ظ‚ط¯ظٹظ… - ظ„ظ„ط­ظپط§ط¸ ط¹ظ„ظ‰ ط§ظ„طھظˆط§ظپظ‚)
+  // رفع إيصال الدفع (القديم - للحفاظ على التوافق)
   Future<Map<String, dynamic>> uploadPaymentProofLegacy({
     required int tenderId,
     required File receiptImage,
@@ -210,7 +210,7 @@ class FinancialService {
         'notes': notes,
       });
 
-      // ط¥ط¶ط§ظپط© ظ…ظ„ظپ ط§ظ„طµظˆط±ط©
+      // إضافة ملف الصورة
       formData.files.add(MapEntry(
         'receipt_image',
         await MultipartFile.fromFile(receiptImage.path,
@@ -228,13 +228,13 @@ class FinancialService {
         return data;
       }
 
-      throw Exception(data['message'] ?? 'ظپط´ظ„ ظپظٹ ط±ظپط¹ ط§ظ„ط¥ظٹطµط§ظ„');
+      throw Exception(data['message'] ?? 'فشل في رفع الإيصال');
     } catch (e) {
       rethrow;
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ طھظپط§طµظٹظ„ ظ…ط¹ط§ظ…ظ„ط©
+  // الحصول على تفاصيل معاملة
   Future<FinancialTransaction> getTransactionById(int transactionId) async {
     try {
       final response = await _apiClient.get('/api/transactions/$transactionId');
@@ -244,13 +244,13 @@ class FinancialService {
         return FinancialTransaction.fromJson(data['data']);
       }
 
-      throw Exception(data['message'] ?? 'ظپط´ظ„ ظپظٹ ط¬ظ„ط¨ ط§ظ„ظ…ط¹ط§ظ…ظ„ط©');
+      throw Exception(data['message'] ?? 'فشل في جلب المعاملة');
     } catch (e) {
       rethrow;
     }
   }
 
-  // ط¬ظ„ط¨ ظ…ط¯ظپظˆط¹ط§طھ ط§ظ„ظ…ط³طھط®ط¯ظ…
+  // جلب مدفوعات المستخدم
   Future<List<Map<String, dynamic>>> getMyPayments() async {
     try {
       final response = await _apiClient.get('/api/my-payments');
@@ -270,12 +270,12 @@ class FinancialService {
     }
   }
 
-  // ==================== ط§ظ„ط¯ظˆط§ظ„ ط§ظ„ط­ط§ظ„ظٹط© (ظ…ط­ظپظˆط¸ط©) ====================
+  // ==================== الدوال الحالية (محفوظة) ====================
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ظ…ظ„ط®طµ ط§ظ„ظ…ط§ظ„ظٹط© ظ„ظ„ظ…ط²ظˆط¯ ط®ط¯ظ…ط©
+  // الحصول على ملخص المالية للمزود خدمة
   Future<FinancialSummary> getProviderFinancialSummary() async {
     try {
-      // ظ…ط­ط§ظˆظ„ط© ط§ظ„ط­طµظˆظ„ ظ…ظ† endpoint ظ…ط®طµطµ
+      // محاولة الحصول من endpoint مخصص
       try {
         final response = await _apiClient.get(
           '/api/provider/financial-summary',
@@ -290,7 +290,7 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ط§ظ„ط·ط±ظٹظ‚ط© ط§ظ„ط¨ط¯ظٹظ„ط©: ط­ط³ط§ط¨ ظ…ظ† ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ
+      // الطريقة البديلة: حساب من المعاملات
       final calculatedSummary = await _calculateFinancialSummary();
 
       return calculatedSummary;
@@ -299,7 +299,7 @@ class FinancialService {
     }
   }
 
-  // ط­ط³ط§ط¨ ط§ظ„ظ…ظ„طµظپ ظ…ظ† ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ
+  // حساب الملصف من المعاملات
   Future<FinancialSummary> _calculateFinancialSummary() async {
     try {
       final transactions = await getFinancialTransactions();
@@ -308,7 +308,7 @@ class FinancialService {
         return _getDefaultSummary();
       }
 
-      // ط§ط³طھط®ط¯ط§ظ… ط§ظ„ط¯ط§ظ„ط© ط§ظ„ط¬ط¯ظٹط¯ط© ط§ظ„طھظٹ طھط­ط³ط¨ ط¹ظ…ظˆظ„طھظƒ ط£ظ†طھ ظپظ‚ط·
+      // استخدام الدالة الجديدة التي تحسب عمولتك أنت فقط
       final summary = FinancialSummary.fromTransactions(transactions);
 
       return summary;
@@ -330,7 +330,7 @@ class FinancialService {
     );
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ ط§ظ„ظ…ط§ظ„ظٹط©
+  // الحصول على المعاملات المالية
   Future<List<FinancialTransaction>> getFinancialTransactions({
     int page = 1,
     int perPage = 20,
@@ -388,10 +388,10 @@ class FinancialService {
     }
   }
 
-  // طھط­ظ…ظٹظ„ ط¥ظٹطµط§ظ„
+  // تحميل إيصال
   Future<Uint8List> downloadReceipt(int transactionId) async {
     try {
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 1: endpoint ظ…ط²ظˆط¯ ط§ظ„ط®ط¯ظ…ط©
+      // المحاولة 1: endpoint مزود الخدمة
       try {
         final bytes = await _apiClient.downloadFile(
           '/api/provider/transactions/$transactionId/receipt',
@@ -401,7 +401,7 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 2: endpoint ط§ظ„ط¹ط§ظ…
+      // المحاولة 2: endpoint العام
       try {
         final bytes = await _apiClient.downloadFile(
           '/api/transactions/$transactionId/receipt',
@@ -411,13 +411,13 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      throw Exception('ظپط´ظ„ ظپظٹ طھط­ظ…ظٹظ„ ط§ظ„ط¥ظٹطµط§ظ„');
+      throw Exception('فشل في تحميل الإيصال');
     } catch (e) {
       rethrow;
     }
   }
 
-  // ط·ظ„ط¨ ط³ط­ط¨ ط±طµظٹط¯
+  // طلب سحب رصيد
   Future<bool> requestWithdrawal(double amount, String bankAccount) async {
     try {
       final response = await _apiClient.post(
@@ -425,7 +425,7 @@ class FinancialService {
         data: {
           'amount': amount,
           'bank_account': bankAccount,
-          'notes': 'ط·ظ„ط¨ ط³ط­ط¨ ط±طµظٹط¯ ظ…ظ† ط§ظ„طھط·ط¨ظٹظ‚',
+          'notes': 'طلب سحب رصيد من التطبيق',
         },
       );
 
@@ -435,13 +435,13 @@ class FinancialService {
         return true;
       }
 
-      throw Exception(data['message'] ?? 'ظپط´ظ„ ظپظٹ ط·ظ„ط¨ ط§ظ„ط³ط­ط¨');
+      throw Exception(data['message'] ?? 'فشل في طلب السحب');
     } catch (e) {
       rethrow;
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„ظپظˆط§طھظٹط±
+  // الحصول على الفواتير
   Future<List<Map<String, dynamic>>> getMyInvoices() async {
     try {
       final response = await _apiClient.get(ApiEndpoints.myInvoices);
@@ -469,7 +469,7 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ طھظپط§طµظٹظ„ ظپط§طھظˆط±ط©
+  // الحصول على تفاصيل فاتورة
   Future<Map<String, dynamic>> getInvoiceDetails(int invoiceId) async {
     try {
       final response = await _apiClient.get(
@@ -482,13 +482,13 @@ class FinancialService {
         return Map<String, dynamic>.from(data['data']);
       }
 
-      throw Exception('ظپط´ظ„ ظپظٹ ط¬ظ„ط¨ طھظپط§طµظٹظ„ ط§ظ„ظپط§طھظˆط±ط©');
+      throw Exception('فشل في جلب تفاصيل الفاتورة');
     } catch (e) {
       rethrow;
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط¬ظ…ظٹط¹ ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ ظ…ط¹ ظپظ„طھط±ط©
+  // الحصول على جميع المعاملات مع فلترة
   Future<List<FinancialTransaction>> getAllFinancialTransactions({
     int page = 1,
     int perPage = 20,
@@ -498,7 +498,7 @@ class FinancialService {
     DateTime? toDate,
   }) async {
     try {
-      // ط¨ظ†ط§ط، URL ظ…ط¹ ط§ظ„ظپظ„ط§طھط±
+      // بناء URL مع الفلاتر
       String url = '/api/financial-transactions?page=$page&per_page=$perPage';
 
       if (type != null && type != 'all') {
@@ -543,7 +543,7 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط¬ظ…ظٹط¹ ط§ظ„ظپظˆط§طھظٹط±
+  // الحصول على جميع الفواتير
   Future<List<Invoice>> getInvoices({
     int page = 1,
     int perPage = 20,
@@ -581,7 +581,7 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ (طھط­ط§ظˆظ„ endpoint ط§ظ„ط¬ط¯ظٹط¯ ط«ظ… ط§ظ„ظ‚ط¯ظٹظ…)
+  // الحصول على المعاملات (تحاول endpoint الجديد ثم القديم)
   Future<List<FinancialTransaction>> getTransactionsUniversal({
     int page = 1,
     int perPage = 20,
@@ -591,7 +591,7 @@ class FinancialService {
     DateTime? toDate,
   }) async {
     try {
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 1: endpoint ط§ظ„ط¬ط¯ظٹط¯
+      // المحاولة 1: endpoint الجديد
       try {
         final transactions = await getAllFinancialTransactions(
           page: page,
@@ -609,7 +609,7 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 2: endpoint ط§ظ„ظ‚ط¯ظٹظ…
+      // المحاولة 2: endpoint القديم
       final transactions = await getFinancialTransactions(
         page: page,
         perPage: perPage,
@@ -627,10 +627,10 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ طھظپط§طµظٹظ„ ظ…ط¹ط§ظ…ظ„ط©
+  // الحصول على تفاصيل معاملة
   Future<FinancialTransaction> getTransactionDetails(int transactionId) async {
     try {
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 1: endpoint ظ…ط²ظˆط¯ ط§ظ„ط®ط¯ظ…ط©
+      // المحاولة 1: endpoint مزود الخدمة
       try {
         final response1 = await _apiClient.get(
           '/api/provider/transactions/$transactionId',
@@ -645,7 +645,7 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 2: endpoint ط§ظ„ط¹ط§ظ…
+      // المحاولة 2: endpoint العام
       try {
         final response2 = await _apiClient.get(
           '/api/transactions/$transactionId',
@@ -660,7 +660,7 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ط§ظ„ظ…ط­ط§ظˆظ„ط© 3: ط§ظ„ط¨ط­ط« ظپظٹ ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ
+      // المحاولة 3: البحث في قائمة المعاملات
       try {
         final allTransactions =
             await getTransactionsUniversal(page: 1, perPage: 100);
@@ -673,13 +673,13 @@ class FinancialService {
       }
 
       throw Exception(
-          'ظ„ظ… ظٹطھظ… ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط§ظ„ظ…ط¹ط§ظ…ظ„ط© ظپظٹ ط£ظٹ endpoint');
+          'لم يتم العثور على المعاملة في أي endpoint');
     } catch (e) {
       rethrow;
     }
   }
 
-  // طھط­ظ…ظٹظ„ ط§ظ„ظپط§طھظˆط±ط© ظƒظ€ PDF
+  // تحميل الفاتورة كـ PDF
   Future<Uint8List> downloadInvoice(int invoiceId) async {
     try {
       final bytes =
@@ -690,7 +690,7 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ظپظˆط§طھظٹط±
+  // الحصول على إحصائيات الفواتير
   Future<Map<String, dynamic>> getInvoiceStats() async {
     try {
       final response = await _apiClient.get('/api/my-invoices/stats');
@@ -706,10 +706,10 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„ط±طµظٹط¯ ط§ظ„ط­ط§ظ„ظٹ ظ…ط¨ط§ط´ط±ط©
+  // الحصول على الرصيد الحالي مباشرة
   Future<double> getCurrentBalance() async {
     try {
-      // ظ…ط­ط§ظˆظ„ط© ظ…ظ† endpoint ظ…ط®طµطµ
+      // محاولة من endpoint مخصص
       try {
         final response = await _apiClient.get(
           '/api/provider/current-balance',
@@ -725,7 +725,7 @@ class FinancialService {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ط§ظ„ط·ط±ظٹظ‚ط© ط§ظ„ط¨ط¯ظٹظ„ط©: ط­ط³ط§ط¨ ظ…ظ† ط§ظ„ظ…ظ„ط®طµ
+      // الطريقة البديلة: حساب من الملخص
       final summary = await getProviderFinancialSummary();
       return summary.availableBalance;
     } catch (e) {
@@ -733,7 +733,7 @@ class FinancialService {
     }
   }
 
-  // طھط­ط¯ظٹط« ط§ظ„ط±طµظٹط¯ ط¨ط¹ط¯ ظپظˆط² ط¨ظ…ظ†ط§ظ‚طµط©
+  // تحديث الرصيد بعد فوز بمناقصة
   Future<bool> updateBalanceAfterTenderWin(int tenderId, double amount) async {
     try {
       final response = await _apiClient.post(
@@ -757,7 +757,7 @@ class FinancialService {
     }
   }
 
-  // ط¬ظ„ط¨ ط§ظ„ط±طµظٹط¯ ط§ظ„ط­ظ‚ظٹظ‚ظٹ ظ„ظ„ظ…ط²ظˆط¯ ط®ط¯ظ…ط©
+  // جلب الرصيد الحقيقي للمزود خدمة
   Future<Map<String, dynamic>> getProviderBalance() async {
     try {
       final response = await _apiClient.get(
@@ -776,7 +776,7 @@ class FinancialService {
     }
   }
 
-  // ط¬ظ„ط¨ ظ…ظ„ط®طµ ط§ظ„ظ…ط§ظ„ظٹط© ظ„ظ„ظ…ط²ظˆط¯ ط®ط¯ظ…ط©
+  // جلب ملخص المالية للمزود خدمة
   Future<Map<String, dynamic>> getProviderFinancialSummaryNew() async {
     try {
       final response = await _apiClient.get(
@@ -795,7 +795,7 @@ class FinancialService {
     }
   }
 
-  // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ طھظپط§طµظٹظ„ ظ…ط¹ط§ظ…ظ„ط© ظ„ظ„ظ…ط²ظˆط¯ ط®ط¯ظ…ط©
+  // الحصول على تفاصيل معاملة للمزود خدمة
   Future<Map<String, dynamic>> getProviderTransactionDetails(
       int transactionId) async {
     try {
@@ -809,7 +809,7 @@ class FinancialService {
         return data['data'] as Map<String, dynamic>;
       }
 
-      throw Exception(data['message'] ?? 'ظپط´ظ„ ظپظٹ ط¬ظ„ط¨ ط§ظ„ظ…ط¹ط§ظ…ظ„ط©');
+      throw Exception(data['message'] ?? 'فشل في جلب المعاملة');
     } catch (e) {
       rethrow;
     }

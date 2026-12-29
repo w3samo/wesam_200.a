@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tenders_platform/core/localization/app_localizations.dart';
 
 class AppStrings {
-  // ط¯ط§ظ„ط© ظ…ط³ط§ط¹ط¯ط© ظ„ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„طھط±ط¬ظ…ط©
+  // دالة مساعدة للحصول على الترجمة
   static String translate(BuildContext context, String key,
       {List<String>? args}) {
     final localizations = AppLocalizations.of(context);
@@ -13,7 +13,7 @@ class AppStrings {
   }
 
   // ===== App =====
-  static String get appName => 'BridgHub'; // ط§ط³ظ… ط§ظ„طھط·ط¨ظٹظ‚ ط«ط§ط¨طھ
+  static String get appName => 'BridgHub'; // اسم التطبيق ثابت
 
   // ===== Auth =====
   static String login(BuildContext context) => translate(context, 'auth.login');
@@ -407,14 +407,14 @@ class AppStrings {
   static String totalSpentShort(BuildContext context) =>
       translate(context, 'dashboard.totalSpentShort');
 
-  // Dashboard Welcome (ط¯ظˆط§ظ„ ظ…ط®طµطµط©)
+  // Dashboard Welcome (دوال مخصصة)
   static String welcomeBackCompany(BuildContext context, String companyName) =>
-      'ظ…ط±ط­ط¨ط§ظ‹ ط¨ظƒطŒ $companyName ًں‘‹';
+      'مرحباً بك، $companyName 👋';
   static String dashboardSummary(
           BuildContext context, int activeTenders, int pendingBids) =>
-      'ظ„ط¯ظٹظƒ $activeTenders ظ…ظ†ط§ظ‚طµط© ظ†ط´ط·ط© ظˆ $pendingBids ط¹ط±ط¶ طھط­طھ ط§ظ„ظ…ط±ط§ط¬ط¹ط©';
+      'لديك $activeTenders مناقصة نشطة و $pendingBids عرض تحت المراجعة';
   static String completedTendersCount(BuildContext context, int count) =>
-      'ط£ظƒظ…ظ„طھ $count ظ…ظ†ط§ظ‚طµط©';
+      'أكملت $count مناقصة';
 
   // Tender Status
   static String paymentConfirmed(BuildContext context) =>
@@ -460,23 +460,23 @@ class AppStrings {
   static String unknownProvider(BuildContext context) =>
       translate(context, 'tender.info.unknownProvider');
   static String daysLeftFormat(BuildContext context, int days) =>
-      days == 1 ? 'ظٹظˆظ… ظˆط§ط­ط¯' : '$days ط£ظٹط§ظ…';
+      days == 1 ? 'يوم واحد' : '$days أيام';
 
   // Bid Info
   static String bidsCountFormat(BuildContext context, int count) => count == 0
-      ? 'ظ„ط§ طھظˆط¬ط¯ ط¹ط±ظˆط¶'
+      ? 'لا توجد عروض'
       : count == 1
-          ? 'ط¹ط±ط¶ ظˆط§ط­ط¯'
-          : '$count ط¹ط±ظˆط¶';
+          ? 'عرض واحد'
+          : '$count عروض';
   // ===== Provider Dashboard Welcome =====
   static String welcomeBackProvider(
           BuildContext context, String providerName) =>
-      'ظ…ط±ط­ط¨ط§ظ‹ ط¨ظƒطŒ $providerName ًں‘‹';
+      'مرحباً بك، $providerName 👋';
   static String providerDashboardSummary(
           BuildContext context, int availableTenders) =>
-      'ظ‡ظ†ط§ظƒ $availableTenders ظ…ظ†ط§ظ‚طµط© ظ…طھط§ط­ط© ظپظٹ طھط®طµطµظƒ';
+      'هناك $availableTenders مناقصة متاحة في تخصصك';
   static String wonBidsCount(BuildContext context, int count) =>
-      'ظ„ظ‚ط¯ ط±ط¨ط­طھ $count ظ…ظ†ط§ظ‚طµط©';
+      'لقد ربحت $count مناقصة';
 
 // ===== Provider Stats =====
   static String activeBids(BuildContext context) =>
@@ -486,11 +486,11 @@ class AppStrings {
   static String submitBidNow(BuildContext context) =>
       translate(context, 'bids.submitBidNow');
   static String durationFormat(BuildContext context, int days) =>
-      days == 1 ? 'ظٹظˆظ… ظˆط§ط­ط¯' : '$days ط£ظٹط§ظ…';
+      days == 1 ? 'يوم واحد' : '$days أيام';
   static String postTenders(BuildContext context) =>
-      translate(context, 'userTypes.postTenders'); // âœ… ط£ط¶ظپ ظ‡ط°ظ‡
+      translate(context, 'userTypes.postTenders'); // ✅ أضف هذه
   static String submitBids(BuildContext context) =>
-      translate(context, 'userTypes.submitBids'); // âœ… ط£ط¶ظپ ظ‡ط°ظ‡
+      translate(context, 'userTypes.submitBids'); // ✅ أضف هذه
 // ===== Close Tender =====
   static String rateProvider(BuildContext context) =>
       translate(context, 'tender.close.rateProvider');
@@ -564,10 +564,10 @@ class AppStrings {
   static String filtered(BuildContext context) =>
       translate(context, 'filter.filtered');
   static String tendersCount(BuildContext context, int count) => count == 0
-      ? 'ظ„ط§ طھظˆط¬ط¯ ظ…ظ†ط§ظ‚طµط§طھ'
+      ? 'لا توجد مناقصات'
       : count == 1
-          ? 'ظ…ظ†ط§ظ‚طµط© ظˆط§ط­ط¯ط©'
-          : '$count ظ…ظ†ط§ظ‚طµط§طھ ظ…طھط§ط­ط©';
+          ? 'مناقصة واحدة'
+          : '$count مناقصات متاحة';
   static String noOpenTenders(BuildContext context) =>
       translate(context, 'tenders.noOpen');
   // ===== Tenders =====
@@ -875,7 +875,7 @@ class AppStrings {
   static String downloadingInvoice(BuildContext context) =>
       translate(context, 'invoices.downloading');
   static String invoiceDownloaded(BuildContext context, String invoiceNumber) =>
-      'طھظ… طھط­ظ…ظٹظ„ ط§ظ„ظپط§طھظˆط±ط©: $invoiceNumber';
+      'تم تحميل الفاتورة: $invoiceNumber';
   static String invoiceDownloadFailed(BuildContext context) =>
       translate(context, 'invoices.downloadFailed');
   static String filterInvoices(BuildContext context) =>
@@ -1287,7 +1287,7 @@ class AppStrings {
       translate(context, 'transaction.details.parties');
 
 // ===== Chat =====
-// ظپظٹ ظ‚ط³ظ… Common ط£ظˆ ط£ظ†ط´ط¦ ظ‚ط³ظ… ط¬ط¯ظٹط¯ ظ„ظ„ط¹ظ‚ظˆط¯ ظˆط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ
+// في قسم Common أو أنشئ قسم جديد للعقود والإحصائيات
   static String contracts(BuildContext context) =>
       translate(context, 'admin.contracts');
   static String contract(BuildContext context) =>
@@ -1319,7 +1319,7 @@ class AppStrings {
   static String contractsLoadFailed(BuildContext context) =>
       translate(context, 'admin.contractsLoadFailed');
 
-// ط£ط´ظ‡ط± ط§ظ„ط³ظ†ط©
+// أشهر السنة
   static String january(BuildContext context) =>
       translate(context, 'months.january');
   static String february(BuildContext context) =>
@@ -1344,7 +1344,7 @@ class AppStrings {
   static String currentMonth(BuildContext context) =>
       translate(context, 'months.current');
 
-// ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ط¹ظ…ظˆظ„ط§طھ
+// إحصائيات العمولات
   static String totalPlatformCommission(BuildContext context) =>
       translate(context, 'analytics.totalPlatformCommission');
   static String providerCommission(BuildContext context) =>
@@ -1641,7 +1641,7 @@ class AppStrings {
   static String downloadingFile(BuildContext context) =>
       translate(context, 'admin.providerDocuments.downloadingFile');
   static String fileDownloaded(BuildContext context, String fileName) =>
-      'âœ… طھظ… طھط­ظ…ظٹظ„ $fileName';
+      '✅ تم تحميل $fileName';
   static String tokenNotFound(BuildContext context) =>
       translate(context, 'admin.providerDocuments.tokenNotFound');
   static String allDownloadAttemptsFailed(BuildContext context) =>
@@ -1662,7 +1662,7 @@ class AppStrings {
       translate(context, 'admin.providerDocuments.fileSize');
   static String uploadDate(BuildContext context) =>
       translate(context, 'admin.providerDocuments.uploadDate');
-// ظپظٹ ظ‚ط³ظ… Providers ط£ظˆ Documents
+// في قسم Providers أو Documents
   static String noDocumentsUploaded(BuildContext context) =>
       translate(context, 'providers.noDocumentsUploaded');
 
@@ -1782,10 +1782,10 @@ class AppStrings {
   static String messageSent(BuildContext context) =>
       translate(context, 'admin.users.messageSent');
 // ============================================
-// ط¯ظˆط§ظ„ ط§ظ„ط®ط¯ظ…ط§طھ (BidService, FinancialService, ChatService)
+// دوال الخدمات (BidService, FinancialService, ChatService)
 // ============================================
 
-// ط¯ظˆط§ظ„ ط§ظ„ط£ط®ط·ط§ط، ط§ظ„ط¹ط§ظ…ط©
+// دوال الأخطاء العامة
   static String errorFetchingBids(BuildContext context) =>
       translate(context, 'services.errors.errorFetchingBids');
   static String errorFetchingCompanyBidStats(BuildContext context) =>
@@ -1860,7 +1860,7 @@ class AppStrings {
   static String errorUploadingPaymentProofLegacy(BuildContext context) =>
       translate(context, 'services.errors.errorUploadingPaymentProofLegacy');
 
-// ط¯ظˆط§ظ„ ط¬ظ„ط¨ ط§ظ„ط¨ظٹط§ظ†ط§طھ
+// دوال جلب البيانات
   static String fetchingBidDetails(BuildContext context) =>
       translate(context, 'services.fetching.fetchingBidDetails');
   static String fetchingBidStats(BuildContext context) =>
@@ -1898,11 +1898,11 @@ class AppStrings {
   static String fetchingTransactionDetails(BuildContext context) =>
       translate(context, 'services.fetching.fetchingTransactionDetails');
 
-// ط¯ظˆط§ظ„ ط§ظ„طھطµظپظٹط© ظˆط§ظ„ط¨ط­ط«
+// دوال التصفية والبحث
   static String filteringBids(BuildContext context) =>
       translate(context, 'services.filtering.filteringBids');
 
-// ط¯ظˆط§ظ„ ظ†ط¬ط§ط­/ظپط´ظ„ ط§ظ„ظ€ endpoints
+// دوال نجاح/فشل الـ endpoints
   static String financialSummaryEndpointFailed(BuildContext context) =>
       translate(context, 'services.endpoints.financialSummaryEndpointFailed');
   static String financialSummaryFetchedFromEndpoint(BuildContext context) =>
@@ -1937,7 +1937,7 @@ class AppStrings {
       translate(
           context, 'services.endpoints.providerTransactionDetailsFetched');
 
-// ط¯ظˆط§ظ„ طھط­ظ…ظٹظ„ ط§ظ„ط¥ظٹطµط§ظ„ط§طھ
+// دوال تحميل الإيصالات
   static String receiptDownloadedFromGeneralEndpoint(BuildContext context) =>
       translate(
           context, 'services.receipt.receiptDownloadedFromGeneralEndpoint');
@@ -1945,7 +1945,7 @@ class AppStrings {
       translate(
           context, 'services.receipt.receiptDownloadedFromProviderEndpoint');
 
-// ط¯ظˆط§ظ„ ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ
+// دوال المعاملات
   static String transactionDetailsFromGeneralEndpoint(BuildContext context) =>
       translate(context,
           'services.transactions.transactionDetailsFromGeneralEndpoint');
@@ -1960,7 +1960,7 @@ class AppStrings {
       translate(
           context, 'services.transactions.transactionNotFoundInAnyEndpoint');
 
-// ط¯ظˆط§ظ„ ظ…ط­ط§ظˆظ„ط© ط§ظ„ظ€ endpoints
+// دوال محاولة الـ endpoints
   static String tryGeneralEndpoint(BuildContext context) =>
       translate(context, 'services.trying.tryGeneralEndpoint');
   static String tryProviderEndpoint(BuildContext context) =>
@@ -1972,7 +1972,7 @@ class AppStrings {
   static String tryingMyPaymentsEndpoint(BuildContext context) =>
       translate(context, 'services.trying.tryingMyPaymentsEndpoint');
 
-// ط¯ظˆط§ظ„ ط±ظپط¹ ط¥ط«ط¨ط§طھ ط§ظ„ط¯ظپط¹
+// دوال رفع إثبات الدفع
   static String paymentProofUploadFailed(BuildContext context) =>
       translate(context, 'services.payment.paymentProofUploadFailed');
   static String paymentProofUploadFailedLegacy(BuildContext context) =>
@@ -1986,7 +1986,7 @@ class AppStrings {
   static String uploadingPaymentProofLegacy(BuildContext context) =>
       translate(context, 'services.payment.uploadingPaymentProofLegacy');
 
-// ط¯ظˆط§ظ„ ط·ظ„ط¨ ط§ظ„ط³ط­ط¨
+// دوال طلب السحب
   static String requestingWithdrawal(BuildContext context) =>
       translate(context, 'services.withdrawal.requestingWithdrawal');
   static String withdrawalRequestFailed(BuildContext context) =>
@@ -1994,7 +1994,7 @@ class AppStrings {
   static String withdrawalRequestNote(BuildContext context) =>
       translate(context, 'services.withdrawal.withdrawalRequestNote');
 
-// ط¯ظˆط§ظ„ ط§ظ„ط¹ط±ظˆط¶ ط§ظ„ظپط§ط¦ط²ط©
+// دوال العروض الفائزة
   static String selectingWinningBid(BuildContext context) =>
       translate(context, 'services.bids.selectingWinningBid');
   static String selectingWinningBidWithNotification(BuildContext context) =>
@@ -2010,13 +2010,13 @@ class AppStrings {
   static String winningNotificationSent(BuildContext context) =>
       translate(context, 'services.bids.winningNotificationSent');
 
-// ط¯ظˆط§ظ„ طھط­ط¯ظٹط« ط§ظ„ط­ط§ظ„ط©
+// دوال تحديث الحالة
   static String updatingBalanceAfterWin(BuildContext context) =>
       translate(context, 'services.updating.updatingBalanceAfterWin');
   static String updatingBidStatus(BuildContext context) =>
       translate(context, 'services.updating.updatingBidStatus');
 
-// ط¯ظˆط§ظ„ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ
+// دوال الإشعارات
   static String notificationFailed(BuildContext context) =>
       translate(context, 'services.notifications.notificationFailed');
   static String notificationFailedAlt(BuildContext context) =>
@@ -2024,7 +2024,7 @@ class AppStrings {
   static String notificationSentAlt(BuildContext context) =>
       translate(context, 'services.notifications.notificationSentAlt');
 
-// ط¯ظˆط§ظ„ ط¹ط§ظ…ط©
+// دوال عامة
   static String loginRequired(BuildContext context) =>
       translate(context, 'services.general.loginRequired');
   static String newBidOnTender(BuildContext context) =>
@@ -2063,9 +2063,9 @@ class AppStrings {
       translate(context, 'services.general.yourNetEarnings');
   static String yourStatistics(BuildContext context) =>
       translate(context, 'services.general.yourStatistics');
-// ظپظٹ ظ…ظ„ظپ lib/core/constants/strings.dart - ط£ط¶ظپ طھط­طھ ظ‚ط³ظ… services
+// في ملف lib/core/constants/strings.dart - أضف تحت قسم services
 
-// ط¯ظˆط§ظ„ ط¥ط¶ط§ظپظٹط© ظ…ظ† financial_service.dart ظˆ bid_service.dart
+// دوال إضافية من financial_service.dart و bid_service.dart
   static String addedTransaction(BuildContext context) =>
       translate(context, 'services.financial.addedTransaction');
   static String alternativeCalculationDone(BuildContext context) =>

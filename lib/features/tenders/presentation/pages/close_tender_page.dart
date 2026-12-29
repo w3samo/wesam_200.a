@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/tender_service.dart';
 import 'package:tenders_platform/shared/models/tender_model.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
@@ -272,7 +272,7 @@ class _CloseTenderPageState extends State<CloseTenderPage> {
 
       if (result['success'] == true) {
         if (!mounted) return;
-        // ط¥ط´ط¹ط§ط± ط§ظ„ظ†ط¬ط§ط­
+        // إشعار النجاح
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -282,7 +282,7 @@ class _CloseTenderPageState extends State<CloseTenderPage> {
           ),
         );
 
-        // ط§ظ„ط¹ظˆط¯ط© ظ„ظ„ط®ظ„ظپ ظ…ط¹ طھط­ط¯ظٹط«
+        // العودة للخلف مع تحديث
         Future.delayed(const Duration(seconds: 2), () {
           if (!mounted) return;
           Navigator.of(context).pop(true);
@@ -339,7 +339,7 @@ class _CloseTenderPageState extends State<CloseTenderPage> {
           _buildCompletionForm(),
           const SizedBox(height: 40),
 
-          // ط²ط± ط§ظ„ط¥ظ†ظ‡ط§ط،
+          // زر الإنهاء
           ElevatedButton(
             onPressed: _isSubmitting ? null : _submitCloseTender,
             style: ElevatedButton.styleFrom(
@@ -356,7 +356,7 @@ class _CloseTenderPageState extends State<CloseTenderPage> {
                   ),
           ),
 
-          // ط²ط± ط§ظ„ط¥ظ„ط؛ط§ط،
+          // زر الإلغاء
           const SizedBox(height: 16),
           OutlinedButton(
             onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),

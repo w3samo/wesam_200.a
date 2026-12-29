@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/features/admin/screens/dashboard/widgets/recent_activity_item.dart';
 import 'package:tenders_platform/features/admin/screens/dashboard/widgets/stat_card.dart';
 import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
@@ -102,7 +102,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,15 +310,15 @@ class AdminHomeScreen extends StatelessWidget {
 
   const AdminHomeScreen({super.key, this.onLogout});
 
-  // ط¯ط§ظ„ط© ط¹ط±ط¶ طھظپط§طµظٹظ„ ط§ظ„ظ†ط´ط§ط· - ظ…ط¹ ط¥ط¶ط§ظپط© context ظƒظ…ط¹ط§ظ…ظ„
+  // دالة عرض تفاصيل النشاط - مع إضافة context كمعامل
   void _showActivityDetails(
       BuildContext context, Map<String, dynamic> activity) {
     final type = activity['type'] ?? 'system';
     final fullData = Map<String, dynamic>.from(activity['fullData'] ?? {});
 
-    // === طھط¹ط±ظٹظپ ط§ظ„ط¯ظˆط§ظ„ ط§ظ„ظ…ط³ط§ط¹ط¯ط© ظ…ط¹ طھظ…ط±ظٹط± context ===
+    // === تعريف الدوال المساعدة مع تمرير context ===
 
-    // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ط¨ط·ط§ظ‚ط© طھظپطµظٹظ„ (طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„)
+    // دالة بناء بطاقة تفصيل (تأخذ context كمعامل)
     Widget buildDetailCard({
       required IconData icon,
       required String title,
@@ -346,11 +346,11 @@ class AdminHomeScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // ط§ظ„طµظپ ط§ظ„ط¹ظ„ظˆظٹ: ط§ظ„ط£ظٹظ‚ظˆظ†ط© ظˆط§ظ„ط¹ظ†ظˆط§ظ†
+              // الصف العلوي: الأيقونة والعنوان
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // ط§ظ„ط£ظٹظ‚ظˆظ†ط©
+                  // الأيقونة
                   Container(
                     width: 32,
                     height: 32,
@@ -366,7 +366,7 @@ class AdminHomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
 
-                  // ط§ظ„ط¹ظ†ظˆط§ظ†
+                  // العنوان
                   Expanded(
                     child: Text(
                       title,
@@ -384,7 +384,7 @@ class AdminHomeScreen extends StatelessWidget {
 
               const SizedBox(height: 8),
 
-              // ط§ظ„ظ‚ظٹظ…ط© (ط³ط·ط± ظ…ظ†ظپطµظ„)
+              // القيمة (سطر منفصل)
               Text(
                 value,
                 style: TextStyle(
@@ -401,7 +401,7 @@ class AdminHomeScreen extends StatelessWidget {
       );
     }
 
-    // ط¯ط§ظ„ط© ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„طھطµظ…ظٹظ… - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    // دالة الحصول على التصميم - تأخذ context كمعامل
     Map<String, dynamic> getActivityStyle(String type, BuildContext context) {
       switch (type) {
         case 'user':
@@ -443,7 +443,7 @@ class AdminHomeScreen extends StatelessWidget {
       }
     }
 
-    // ط¯ط§ظ„ط© طھظ†ط³ظٹظ‚ ط§ظ„طھط§ط±ظٹط® - ظ„ط§ طھط­طھط§ط¬ context
+    // دالة تنسيق التاريخ - لا تحتاج context
     String formatDate(String dateString) {
       try {
         DateTime date = DateTime.parse(dateString);
@@ -453,7 +453,7 @@ class AdminHomeScreen extends StatelessWidget {
       }
     }
 
-    // ط¯ط§ظ„ط© ظ„ظˆظ† ط§ظ„ط­ط§ظ„ط© - ظ„ط§ طھط­طھط§ط¬ context
+    // دالة لون الحالة - لا تحتاج context
     Color getStatusColor(String status) {
       String statusLower = status.toLowerCase();
       if (statusLower.contains('active') ||
@@ -471,7 +471,7 @@ class AdminHomeScreen extends StatelessWidget {
       }
     }
 
-    // ط¯ط§ظ„ط© ط§ط³ظ… ط§ظ„ظ†ظˆط¹ - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    // دالة اسم النوع - تأخذ context كمعامل
     String getActivityTypeName(String type, BuildContext context) {
       switch (type) {
         case 'user':
@@ -489,12 +489,12 @@ class AdminHomeScreen extends StatelessWidget {
       }
     }
 
-    // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ط¨ط·ط§ظ‚ط§طھ ط§ظ„طھظپط§طµظٹظ„ - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    // دالة بناء بطاقات التفاصيل - تأخذ context كمعامل
     List<Widget> buildDetailCards(String type, Map<String, dynamic> data,
         Color primaryColor, BuildContext context) {
       List<Widget> cards = [];
 
-      // ط§ظ„ط®ط§ظ†ط© 1: ط§ظ„ظ†ظˆط¹
+      // الخانة 1: النوع
       cards.add(buildDetailCard(
         icon: Icons.category,
         title: AppStrings.type(context), // âœ…
@@ -503,7 +503,7 @@ class AdminHomeScreen extends StatelessWidget {
         context: context,
       ));
 
-      // ط§ظ„ط®ط§ظ†ط© 2: ط§ظ„ظ…ط¹ط±ظپ
+      // الخانة 2: المعرف
       if (data['id'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.tag,
@@ -514,7 +514,7 @@ class AdminHomeScreen extends StatelessWidget {
         ));
       }
 
-      // ط§ظ„ط®ط§ظ†ط© 3: ط§ظ„طھط§ط±ظٹط®
+      // الخانة 3: التاريخ
       if (data['created_at'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.date_range,
@@ -525,7 +525,7 @@ class AdminHomeScreen extends StatelessWidget {
         ));
       }
 
-      // ط§ظ„ط®ط§ظ†ط© 4: ط§ظ„ط­ط§ظ„ط©
+      // الخانة 4: الحالة
       if (data['status'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.circle,
@@ -536,7 +536,7 @@ class AdminHomeScreen extends StatelessWidget {
         ));
       }
 
-      // ط­ط³ط¨ ط§ظ„ظ†ظˆط¹
+      // حسب النوع
       if (type == 'user' && data['email'] != null) {
         cards.add(buildDetailCard(
           icon: Icons.email,
@@ -570,14 +570,14 @@ class AdminHomeScreen extends StatelessWidget {
       return cards;
     }
 
-    // ط¯ط§ظ„ط© ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ظˆط¬ظˆط¯ ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط© - ظ„ط§ طھط­طھط§ط¬ context
+    // دالة التحقق من وجود معلومات إضافية - لا تحتاج context
     bool hasAdditionalInfo(Map<String, dynamic> data) {
       return data['notes'] != null ||
           data['reason'] != null ||
           data['phone'] != null;
     }
 
-    // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط© - طھط£ط®ط° context ظƒظ…ط¹ط§ظ…ظ„
+    // دالة بناء معلومات إضافية - تأخذ context كمعامل
     List<Widget> buildAdditionalInfo(
         String type, Map<String, dynamic> data, BuildContext context) {
       List<Widget> widgets = [];
@@ -639,7 +639,7 @@ class AdminHomeScreen extends StatelessWidget {
       return widgets;
     }
 
-    // === طھظ†ظپظٹط° ط§ظ„ط¨ظˆطھظˆظ… ط´ظٹطھ ===
+    // === تنفيذ البوتوم شيت ===
 
     Map<String, dynamic> styleInfo = getActivityStyle(type, context);
 
@@ -658,7 +658,7 @@ class AdminHomeScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // === ط±ط£ط³ ط£ظ†ظٹظ‚ ===
+              // === رأس أنيق ===
               Container(
                 padding:
                     const EdgeInsets.symmetric(vertical: 25, horizontal: 25),
@@ -671,7 +671,7 @@ class AdminHomeScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    // ط£ظٹظ‚ظˆظ†ط© ط¯ط§ط¦ط±ظٹط© ط¨ظٹط¶ط§ط،
+                    // أيقونة دائرية بيضاء
                     Container(
                       width: 60,
                       height: 60,
@@ -688,7 +688,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(width: 16),
 
-                    // ط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ ط§ظ„ط£ط³ط§ط³ظٹط©
+                    // المعلومات الأساسية
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -725,7 +725,7 @@ class AdminHomeScreen extends StatelessWidget {
                       ),
                     ),
 
-                    // ط²ط± ط§ظ„ط¥ط؛ظ„ط§ظ‚ ط§ظ„ط£ظ†ظٹظ‚
+                    // زر الإغلاق الأنيق
                     CircleAvatar(
                       backgroundColor: Colors.white.withValues(alpha: 0.2),
                       radius: 20,
@@ -743,13 +743,13 @@ class AdminHomeScreen extends StatelessWidget {
                 ),
               ),
 
-              // === ظ…ط­طھظˆظ‰ ط§ظ„ط¨ط·ط§ظ‚ط© ===
+              // === محتوى البطاقة ===
               Padding(
                 padding: const EdgeInsets.all(25),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // === ط¨ط·ط§ظ‚ط© ط§ظ„ظˆطµظپ ===
+                    // === بطاقة الوصف ===
                     Card(
                       elevation: 2,
                       shape: RoundedRectangleBorder(
@@ -796,7 +796,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 25),
 
-                    // === ط¹ظ†ظˆط§ظ† ط§ظ„ظ‚ط³ظ… ===
+                    // === عنوان القسم ===
                     Row(
                       children: [
                         Container(
@@ -821,7 +821,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 20),
 
-                    // === ط´ط¨ظƒط© ط§ظ„طھظپط§طµظٹظ„ ===
+                    // === شبكة التفاصيل ===
                     GridView.count(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -833,11 +833,11 @@ class AdminHomeScreen extends StatelessWidget {
                           type, fullData, styleInfo['color'], context),
                     ),
 
-                    // === ظ‚ط³ظ… ط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ ط§ظ„ط¥ط¶ط§ظپظٹط© ===
+                    // === قسم المعلومات الإضافية ===
                     if (hasAdditionalInfo(fullData)) ...[
                       const SizedBox(height: 30),
 
-                      // ط¹ظ†ظˆط§ظ† ط§ظ„ظ‚ط³ظ…
+                      // عنوان القسم
                       Row(
                         children: [
                           Container(
@@ -862,7 +862,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                       const SizedBox(height: 16),
 
-                      // ط§ظ„ط¨ط·ط§ظ‚ط© ط§ظ„ط°ظ‡ط¨ظٹط©
+                      // البطاقة الذهبية
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -909,7 +909,7 @@ class AdminHomeScreen extends StatelessWidget {
 
                     const SizedBox(height: 30),
 
-                    // === طھط°ظٹظٹظ„ ط£ظ†ظٹظ‚ ===
+                    // === تذييل أنيق ===
                     Container(
                       padding: const EdgeInsets.symmetric(
                           vertical: 16, horizontal: 20),
@@ -1008,12 +1008,12 @@ class AdminHomeScreen extends StatelessWidget {
     );
   }
 
-  // ط¯ط§ظ„ط© ط¨ظ†ط§ط، ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط© - ظ…ط¹ ط¥ط¶ط§ظپط© context ظƒظ…ط¹ط§ظ…ظ„
+  // دالة بناء معلومات إضافية - مع إضافة context كمعامل
 
   @override
   @override
   Widget build(BuildContext context) {
-    // âœ… ظ†ط¶ظٹظپ Builder ظ‡ظ†ط§
+    // ✅ نضيف Builder هنا
     return Builder(
       builder: (context) {
         return Consumer<AdminDashboardViewModel>(

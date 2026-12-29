@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/financial_service.dart';
 import 'package:tenders_platform/features/financial/presentation/pages/transaction_details_page.dart';
 import 'package:tenders_platform/shared/models/financial_model.dart';
@@ -29,13 +29,13 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
   int _currentPage = 1;
   final int _perPage = 20;
 
-  // Filters - ظ„ظ„ط¹ط±ط¶ ظپظٹ ظˆط§ط¬ظ‡ط© ط§ظ„ظ…ط³طھط®ط¯ظ…
+  // Filters - للعرض في واجهة المستخدم
   String _selectedType = 'all';
   String _selectedStatus = 'all';
   DateTime? _fromDate;
   DateTime? _toDate;
 
-  // Active filters - ط§ظ„ظپظ„ط§طھط± ط§ظ„ظ†ط´ط·ط© ط§ظ„ظ…ط·ط¨ظ‚ط©
+  // Active filters - الفلاتر النشطة المطبقة
   String _currentFilterType = 'all';
   String _currentFilterStatus = 'all';
   DateTime? _currentFromDate;
@@ -63,11 +63,11 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
   Map<String, dynamic> _convertFiltersForApi() {
     Map<String, dynamic> filters = {};
 
-    // طھط­ظˆظٹظ„ ط§ظ„ظ†ظˆط¹ ظ„ظ„ظ€ API
+    // تحويل النوع للـ API
     if (_currentFilterType != 'all') {
       if (_currentFilterType == 'income') {
         filters['type'] =
-            'payment'; // طھط­ظˆظٹظ„ income ط¥ظ„ظ‰ payment ظ„ظ„ظ€ API
+            'payment'; // تحويل income إلى payment للـ API
       } else if (_currentFilterType == 'withdrawal') {
         filters['type'] = 'withdrawal';
       } else if (_currentFilterType == 'commission') {
@@ -75,12 +75,12 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
       }
     }
 
-    // طھط­ظˆظٹظ„ ط§ظ„ط­ط§ظ„ط© ظ„ظ„ظ€ API
+    // تحويل الحالة للـ API
     if (_currentFilterStatus != 'all') {
       filters['status'] = _currentFilterStatus;
     }
 
-    // ط§ظ„طھط§ط±ظٹط®
+    // التاريخ
     if (_currentFromDate != null) {
       filters['from_date'] = DateFormat('yyyy-MM-dd').format(_currentFromDate!);
     }
@@ -157,24 +157,24 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
       List<FinancialTransaction> transactions) {
     List<FinancialTransaction> result = List.from(transactions);
 
-    // طھط·ط¨ظٹظ‚ ظپظ„ط§طھط± ط§ظ„ظ†ظˆط¹ (ط¨ط§ط³طھط®ط¯ط§ظ… ط§ظ„ظ‚ظٹظ…ط© ط§ظ„ظ…ط­ظˆظ„ط© ظپظٹ ط§ظ„ظ…ظˆط¯ظٹظ„)
+    // تطبيق فلاتر النوع (باستخدام القيمة المحولة في الموديل)
     if (_currentFilterType != 'all') {
       if (_currentFilterType == 'income') {
-        // ط§ظ„ط¨ظٹط§ظ†ط§طھ طھط­طھظˆظٹ ط¹ظ„ظ‰ 'income' ط¨ط¹ط¯ ط§ظ„طھط­ظˆظٹظ„ ظپظٹ ط§ظ„ظ…ظˆط¯ظٹظ„
+        // البيانات تحتوي على 'income' بعد التحويل في الموديل
         result = result.where((t) => t.type == 'income').toList();
       } else {
         result = result.where((t) => t.type == _currentFilterType).toList();
       }
     }
 
-    // طھط·ط¨ظٹظ‚ ظپظ„ط§طھط± ط§ظ„ط­ط§ظ„ط©
+    // تطبيق فلاتر الحالة
     if (_currentFilterStatus != 'all') {
       result = result.where((t) => t.status == _currentFilterStatus).toList();
     }
 
-    // طھط·ط¨ظٹظ‚ ظپظ„ط§طھط± ط§ظ„طھط§ط±ظٹط® - ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† null ط£ظˆظ„ط§ظ‹
+    // تطبيق فلاتر التاريخ - التحقق من null أولاً
     if (_currentFromDate != null) {
-      final fromDate = _currentFromDate!; // طھط­ظˆظٹظ„ ظ„ظ€ non-null
+      final fromDate = _currentFromDate!; // تحويل لـ non-null
       result = result
           .where((t) =>
               t.createdAt.isAfter(fromDate.subtract(const Duration(days: 1))))
@@ -182,14 +182,14 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
     }
 
     if (_currentToDate != null) {
-      final toDate = _currentToDate!; // طھط­ظˆظٹظ„ ظ„ظ€ non-null
+      final toDate = _currentToDate!; // تحويل لـ non-null
       result = result
           .where(
               (t) => t.createdAt.isBefore(toDate.add(const Duration(days: 1))))
           .toList();
     }
 
-    // طھط·ط¨ظٹظ‚ ط§ظ„ط¨ط­ط«
+    // تطبيق البحث
     if (_searchController.text.isNotEmpty) {
       final query = _searchController.text.toLowerCase();
       result = result.where((transaction) {
@@ -1032,7 +1032,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ط§ظ„ط£ظٹظ‚ظˆظ†ط©
+              // الأيقونة
               Container(
                 width: 36,
                 height: 36,
@@ -1054,12 +1054,12 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                 ),
               ),
 
-              // ط§ظ„ظ…ط­طھظˆظ‰ ط§ظ„ط±ط¦ظٹط³ظٹ
+              // المحتوى الرئيسي
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ط§ظ„ط³ط·ط± ط§ظ„ط£ظˆظ„: ط§ظ„ظˆطµظپ ظˆط§ظ„ط±ظ‚ظ… ط§ظ„ظ…ط±ط¬ط¹ظٹ
+                    // السطر الأول: الوصف والرقم المرجعي
                     Row(
                       children: [
                         Expanded(
@@ -1089,7 +1089,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                       ],
                     ),
 
-                    // ط§ظ„ط³ط·ط± ط§ظ„ط«ط§ظ†ظٹ: طھط§ط±ظٹط® ظˆط­ط§ظ„ط©
+                    // السطر الثاني: تاريخ وحالة
                     Row(
                       children: [
                         const Icon(Icons.calendar_today,
@@ -1097,7 +1097,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                         const SizedBox(width: 4),
                         Text(
                           DateFormat('dd/MM').format(
-                              transaction.createdAt), // طµظٹط؛ط© ظ…ط®طھطµط±ط©
+                              transaction.createdAt), // صيغة مختصرة
                           style: const TextStyle(
                               fontSize: 11, color: AppColors.gray),
                         ),
@@ -1127,7 +1127,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                       ],
                     ),
 
-                    // ط§ظ„ط³ط·ط± ط§ظ„ط«ط§ظ„ط«: ط§ظ„ظ…ظ†ط§ظ‚طµط© (ط¥ط°ط§ ظˆط¬ط¯طھ)
+                    // السطر الثالث: المناقصة (إذا وجدت)
                     if (transaction.tenderTitle != null &&
                         transaction.tenderTitle!.isNotEmpty)
                       Padding(
@@ -1143,7 +1143,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                         ),
                       ),
 
-                    // ط§ظ„ط³ط·ط± ط§ظ„ط±ط§ط¨ط¹: ط§ظ„ط¹ظ…ظˆظ„ط© ظˆط§ظ„ظ…ط±ط¬ط¹ ط§ظ„ط¨ظ†ظƒظٹ
+                    // السطر الرابع: العمولة والمرجع البنكي
                     Row(
                       children: [
                         if (transaction.platformFeeProvider != null &&
@@ -1183,7 +1183,7 @@ class _ProviderTransactionsPageState extends State<ProviderTransactionsPage> {
                 ),
               ),
 
-              // ط§ظ„ظ…ط¨ظ„ط؛
+              // المبلغ
               Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Column(

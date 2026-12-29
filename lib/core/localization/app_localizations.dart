@@ -40,7 +40,7 @@ class AppLocalizations {
     }
   }
 
-  // âœ… طھط¹ط¯ظٹظ„ ظ‡ط°ظ‡ ط§ظ„ط¯ط§ظ„ط© ظ„ط­ظ„ ظ…ط´ظƒظ„ط© Map
+  // ✅ تعديل هذه الدالة لحل مشكلة Map
   Map<String, String> _flattenMap(Map<String, dynamic> map,
       [String prefix = '']) {
     final result = <String, String>{};
@@ -60,12 +60,12 @@ class AppLocalizations {
   }
 
   String translate(String key, {List<String>? args}) {
-    // âœ… ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† null
+    // ✅ التحقق من null
     if (_localizedStrings == null) {
       return key;
     }
 
-    // âœ… ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ظˆط¬ظˆط¯ ط§ظ„ظ…ظپطھط§ط­
+    // ✅ التحقق من وجود المفتاح
     final translation = _localizedStrings![key];
 
     if (translation == null) {
@@ -81,7 +81,7 @@ class AppLocalizations {
       return key;
     }
 
-    // âœ… ط§ظ„ط¢ظ† translation ط؛ظٹط± nullable
+    // ✅ الآن translation غير nullable
     String result = translation;
 
     if (args != null && args.isNotEmpty) {

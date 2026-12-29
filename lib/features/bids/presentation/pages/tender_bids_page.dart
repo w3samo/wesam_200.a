@@ -100,7 +100,7 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
   Future<void> _selectWinningBid(int bidId) async {
     if (_tender == null) return;
 
-    // طھط£ظƒظٹط¯ ظ‚ط¨ظ„ ط§ظ„ط§ط®طھظٹط§ط±
+    // تأكيد قبل الاختيار
     final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -256,7 +256,7 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
                   )
                 : ListView.builder(
                     key: ValueKey(
-                        'bids_list_${_bids.length}'), // ظ…ظپطھط§ط­ ظپط±ظٹط¯ ظ„ظ„طھط­ط¯ظٹط«
+                        'bids_list_${_bids.length}'), // مفتاح فريد للتحديث
                     itemCount: _filteredBids.length,
                     padding: const EdgeInsets.all(16),
                     itemBuilder: (context, index) {

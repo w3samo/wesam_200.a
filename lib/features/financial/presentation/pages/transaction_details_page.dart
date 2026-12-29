@@ -9,7 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:open_filex/open_filex.dart';
 
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/financial_service.dart';
 import 'package:tenders_platform/core/utils/download_helper.dart';
 import 'package:tenders_platform/shared/models/financial_model.dart';
@@ -197,7 +197,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
     });
 
     try {
-      // ط§ط³طھط®ط¯ط§ظ… DownloadHelper ظ„ظ„طھط­ظ…ظٹظ„
+      // استخدام DownloadHelper للتحميل
       if (_transaction?.canDownloadReceipt == true) {
         await DownloadHelper.downloadReceipt(
           transactionId: _transaction!.id,
@@ -213,7 +213,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
           ),
         );
       } else {
-        // ظ…ط­ط§ظˆظ„ط© طھط­ظ…ظٹظ„ ظ…ظ† ط§ظ„ط®ط§ط¯ظ…
+        // محاولة تحميل من الخادم
         Uint8List? pdfBytes;
         try {
           pdfBytes =
@@ -222,14 +222,14 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
           // Best-effort: failure is intentionally ignored here.
         }
 
-        // ط¥ط°ط§ ظپط´ظ„ ط§ظ„طھط­ظ…ظٹظ„ ط£ظˆ ط§ظ„ظ…ظ„ظپ طھط§ظ„ظپطŒ ط£ظ†ط´ط¦ ظ…ظ„ظپ ظ†طµظٹ
+        // إذا فشل التحميل أو الملف تالف، أنشئ ملف نصي
         if (pdfBytes == null || pdfBytes.isEmpty) {
           pdfBytes = await _createPdfReceipt();
         }
 
         if (!mounted) return;
 
-        // ظپطھط­ ط£ظˆ ظ…ط´ط§ط±ظƒط© ط§ظ„ظ…ظ„ظپ
+        // فتح أو مشاركة الملف
         await _openOrShareFile(pdfBytes);
       }
     } catch (e) {
@@ -246,7 +246,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
   }
 
   Future<void> _openOrShareFile(Uint8List fileBytes) async {
-    // ط­ط§ظˆظ„ ظپطھط­ ط§ظ„ظ…ظ„ظپ ط£ظˆظ„ط§ظ‹
+    // حاول فتح الملف أولاً
     try {
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/receipt-${_transaction!.id}.pdf');
@@ -270,7 +270,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
             '${AppStrings.cannotOpenFile(context)}: ${result.message}'); // âœ…
       }
     } catch (e) {
-      // ط¥ط°ط§ ظپط´ظ„ ط§ظ„ظپطھط­طŒ ط´ط§ط±ظƒظ‡
+      // إذا فشل الفتح، شاركه
       await _shareFile(fileBytes);
     }
   }
@@ -568,7 +568,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
             ),
             const SizedBox(height: 16),
 
-            // ط§ظ„ظ…ط¨ظ„ط؛ ط§ظ„ط¥ط¬ظ…ط§ظ„ظٹ
+            // المبلغ الإجمالي
             _buildInfoRow(
               AppStrings.totalAmount(context), // âœ…
               _transaction!.formattedAmount,
@@ -576,7 +576,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
               isImportant: true,
             ),
 
-            // ط§ظ„ظ…ط¨ظ„ط؛ ط§ظ„طµط§ظپظٹ (ط¥ظ† ظˆط¬ط¯)
+            // المبلغ الصافي (إن وجد)
             if (_transaction!.netAmount != null && _transaction!.netAmount! > 0)
               _buildInfoRow(
                 AppStrings.netAmount(context), // âœ…
@@ -584,7 +584,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
                 isImportant: true,
               ),
 
-            // ط§ظ„ط¹ظ…ظˆظ„ط© (ط¥ظ† ظˆط¬ط¯طھ)
+            // العمولة (إن وجدت)
             if (_transaction!.platformFeeProvider != null &&
                 _transaction!.platformFeeProvider! > 0)
               _buildInfoRow(
@@ -592,7 +592,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
                 '${_transaction!.platformFeeProvider!.toStringAsFixed(0)} شيكل',
               ),
 
-            // ظ†ط³ط¨ط© ط§ظ„ط¹ظ…ظˆظ„ط©
+            // نسبة العمولة
             if (_transaction!.platformFeeProvider != null &&
                 _transaction!.platformFeeProvider! > 0 &&
                 _transaction!.amount > 0)
@@ -605,28 +605,28 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
             const Divider(),
             const SizedBox(height: 8),
 
-            // ظ†ظˆط¹ ط§ظ„ظ…ط¹ط§ظ…ظ„ط©
+            // نوع المعاملة
             _buildInfoRow(AppStrings.transactionType(context),
                 _transaction!.arabicType), // âœ…
 
-            // ط§ظ„ط­ط§ظ„ط©
+            // الحالة
             _buildInfoRow(AppStrings.transactionStatus(context),
                 _transaction!.arabicStatus), // âœ…
 
-            // ط·ط±ظٹظ‚ط© ط§ظ„ط¯ظپط¹
+            // طريقة الدفع
             if (_transaction!.paymentMethod != null &&
                 _transaction!.paymentMethod!.isNotEmpty)
               _buildInfoRow(AppStrings.paymentMethod(context),
                   _getPaymentMethodName(_transaction!.paymentMethod!)), // âœ…
 
-            // ط§ظ„ظ…ط±ط¬ط¹ ط§ظ„ط¨ظ†ظƒظٹ
+            // المرجع البنكي
             if (_transaction!.bankReference != null &&
                 _transaction!.bankReference!.isNotEmpty)
               _buildInfoRow(AppStrings.bankReference(context),
                   _transaction!.bankReference!,
                   isImportant: true), // âœ…
 
-            // ط±ظ‚ظ… ط§ظ„ظ…ط¹ط§ظ…ظ„ط©
+            // رقم المعاملة
             if (_transaction!.transactionNumber != null &&
                 _transaction!.transactionNumber!.isNotEmpty)
               _buildInfoRow(AppStrings.transactionRef(context),
@@ -656,23 +656,23 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
             ),
             const SizedBox(height: 16),
 
-            // ط§ظ„طھط§ط±ظٹط® ظˆط§ظ„ظˆظ‚طھ
+            // التاريخ والوقت
             _buildInfoRow(
                 AppStrings.date(context), _transaction!.formattedDate), // âœ…
 
-            // ط§ط³ظ… ط§ظ„ظ…ط³طھظ„ظ… (ط¥ظ† ظˆط¬ط¯)
+            // اسم المستلم (إن وجد)
             if (_transaction!.recipientName != null &&
                 _transaction!.recipientName!.isNotEmpty)
               _buildInfoRow(AppStrings.recipient(context),
                   _transaction!.recipientName!), // âœ…
 
-            // ط§ط³ظ… ط§ظ„ظ…ط±ط³ظ„ (ط¥ظ† ظˆط¬ط¯)
+            // اسم المرسل (إن وجد)
             if (_transaction!.senderName != null &&
                 _transaction!.senderName!.isNotEmpty)
               _buildInfoRow(
                   AppStrings.sender(context), _transaction!.senderName!), // âœ…
 
-            // ظ…ظ†/ط¥ظ„ظ‰ ظ…ظ† ط§ظ„ظƒظˆط¯ ط§ظ„ط¬ط¯ظٹط¯
+            // من/إلى من الكود الجديد
             if (_transaction!.fromUserName != null &&
                 _transaction!.fromUserName!.isNotEmpty)
               _buildInfoRow(
@@ -683,13 +683,13 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
               _buildInfoRow(
                   AppStrings.to(context), _transaction!.toUserName!), // âœ…
 
-            // ط§ظ„ظ…ظ†ط§ظ‚طµط© ط§ظ„ظ…ط±طھط¨ط·ط© (ط¥ظ† ظˆط¬ط¯طھ)
+            // المناقصة المرتبطة (إن وجدت)
             if (_transaction!.tenderTitle != null &&
                 _transaction!.tenderTitle!.isNotEmpty)
               _buildInfoRow(AppStrings.tender(context),
                   _transaction!.tenderTitle!), // âœ…
 
-            // ظ…ظ„ط§ط­ط¸ط§طھ (ط¥ظ† ظˆط¬ط¯طھ)
+            // ملاحظات (إن وجدت)
             if (_transaction!.notes != null && _transaction!.notes!.isNotEmpty)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -753,7 +753,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
 
         const SizedBox(height: 12),
 
-        // ط²ط± ظ†ط³ط® ط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ
+        // زر نسخ المعلومات
         OutlinedButton(
           onPressed: _copyTransactionInfo,
           style: OutlinedButton.styleFrom(
@@ -947,7 +947,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
 
           const SizedBox(height: 16),
 
-          // ط¥ط¶ط§ظپط© ط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ ط§ظ„ط¥ط¶ط§ظپظٹط© ط¹ظ„ظ‰ ط´ظƒظ„ ط¨ط·ط§ظ‚ط§طھ
+          // إضافة المعلومات الإضافية على شكل بطاقات
           if (_transaction!.fromUserName != null ||
               _transaction!.toUserName != null) ...[
             Text(
@@ -1058,7 +1058,7 @@ ${_transaction!.notes != null ? '${AppStrings.notes(context)}: ${_transaction!.n
                   ),
                   const SizedBox(height: 16),
 
-                  // ط§ط³طھط®ط¯ط§ظ… ط²ط± ط§ظ„طھط­ظ…ظٹظ„
+                  // استخدام زر التحميل
                   _buildActionButtons(),
 
                   const SizedBox(height: 8),

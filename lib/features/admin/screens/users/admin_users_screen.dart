@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/utils/storage.dart';
 import '../../viewmodels/admin_users_viewmodel.dart';
 import '../../models/user_model.dart';
@@ -46,19 +46,19 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     return ChangeNotifierProvider<AdminUsersViewModel>.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
-          title: Text(AppStrings.manageUsers(context)), // âœ…
+          title: Text(AppStrings.manageUsers(context)), // ✅
           actions: [
             IconButton(
               icon: const Icon(Icons.filter_list),
               onPressed: _showFilterDialog,
-              tooltip: AppStrings.filter(context), // âœ…
+              tooltip: AppStrings.filter(context), // ✅
             ),
             IconButton(
               icon: const Icon(Icons.logout),
               onPressed: () => _confirmLogout(context),
-              tooltip: AppStrings.logout(context), // âœ…
+              tooltip: AppStrings.logout(context), // ✅
             ),
           ],
         ),
@@ -85,7 +85,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 Text(viewModel.errorMessage!),
                 ElevatedButton(
                   onPressed: () => viewModel.loadUsers(refresh: true),
-                  child: Text(AppStrings.retry(context)), // âœ…
+                  child: Text(AppStrings.retry(context)), // ✅
                 ),
               ],
             ),
@@ -100,8 +100,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: AppStrings.search(context), // âœ…
-                  labelText: AppStrings.searchForUser(context), // âœ…
+                  hintText: AppStrings.search(context), // ✅
+                  labelText: AppStrings.searchForUser(context), // ✅
                   prefixIcon: const Icon(Icons.search),
                   border: const OutlineInputBorder(),
                 ),
@@ -130,7 +130,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           padding: const EdgeInsets.all(16.0),
                           child: Center(
                             child: Text(
-                              AppStrings.noMoreUsers(context), // âœ…
+                              AppStrings.noMoreUsers(context), // ✅
                               style: const TextStyle(color: Colors.grey),
                             ),
                           ),
@@ -155,12 +155,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     showDialog(
       context: parentContext,
       builder: (dialogContext) => AlertDialog(
-        title: Text(AppStrings.confirmLogout(context)), // âœ…
-        content: Text(AppStrings.confirmLogoutMessage(context)), // âœ…
+        title: Text(AppStrings.confirmLogout(context)), // ✅
+        content: Text(AppStrings.confirmLogoutMessage(context)), // ✅
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text(AppStrings.cancel(context)), // âœ…
+            child: Text(AppStrings.cancel(context)), // ✅
           ),
           TextButton(
             onPressed: () async {
@@ -170,7 +170,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               parentContext.go('/login');
             },
             child: Text(
-              AppStrings.logout(context), // âœ…
+              AppStrings.logout(context), // ✅
               style: const TextStyle(color: Colors.red),
             ),
           ),
@@ -197,8 +197,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           children: [
             Text(user.email),
             Text(user.type == 'company'
-                ? user.companyName ?? AppStrings.company(context) // âœ…
-                : user.businessName ?? AppStrings.provider(context)), // âœ…
+                ? user.companyName ?? AppStrings.company(context) // ✅
+                : user.businessName ?? AppStrings.provider(context)), // ✅
             Row(
               children: [
                 Container(
@@ -226,7 +226,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      AppStrings.unverified(context), // âœ…
+                      AppStrings.unverified(context), // ✅
                       style: const TextStyle(
                         color: Colors.orange,
                         fontSize: 12,
@@ -235,7 +235,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   ),
               ],
             ),
-            // ط¥ط¶ط§ظپط© ط¥ط­طµط§ط¦ظٹط§طھ ط³ط±ظٹط¹ط©
+            // إضافة إحصائيات سريعة
             if (user.tenderCount > 0 || user.bidCount > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 4.0),
@@ -251,7 +251,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               '${user.tenderCount} ${AppStrings.tenders(context)}',
                               style: const TextStyle(
                                   fontSize: 11,
-                                  color: Color(0xFF0F5392))), // âœ…
+                                  color: Color(0xFF0F5392))), // ✅
                         ],
                       ),
                     if (user.tenderCount > 0 && user.bidCount > 0)
@@ -264,7 +264,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           const SizedBox(width: 4),
                           Text('${user.bidCount} ${AppStrings.bids(context)}',
                               style: const TextStyle(
-                                  fontSize: 11, color: Colors.green)), // âœ…
+                                  fontSize: 11, color: Colors.green)), // ✅
                         ],
                       ),
                   ],
@@ -299,29 +299,29 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text(AppStrings.filterUsers(context)), // âœ…
-          content: Text(AppStrings.selectFilterType(context)), // âœ…
+          title: Text(AppStrings.filterUsers(context)), // ✅
+          content: Text(AppStrings.selectFilterType(context)), // ✅
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _viewModel.applyFilter(UserFilter(userType: UserType.company));
               },
-              child: Text(AppStrings.companiesOnly(context)), // âœ…
+              child: Text(AppStrings.companiesOnly(context)), // ✅
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _viewModel.applyFilter(UserFilter(userType: UserType.provider));
               },
-              child: Text(AppStrings.providersOnly(context)), // âœ…
+              child: Text(AppStrings.providersOnly(context)), // ✅
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _viewModel.clearFilter();
               },
-              child: Text(AppStrings.clearFilter(context)), // âœ…
+              child: Text(AppStrings.clearFilter(context)), // ✅
             ),
           ],
         );
@@ -340,7 +340,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.remove_red_eye),
-                title: Text(AppStrings.viewDetails(context)), // âœ…
+                title: Text(AppStrings.viewDetails(context)), // ✅
                 onTap: () {
                   Navigator.pop(context);
                   _showUserDetails(user, context, viewModel);
@@ -349,7 +349,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               if (user.status == UserStatus.pending)
                 ListTile(
                   leading: const Icon(Icons.verified, color: Colors.green),
-                  title: Text(AppStrings.activateAccount(context)), // âœ…
+                  title: Text(AppStrings.activateAccount(context)), // ✅
                   onTap: () {
                     Navigator.pop(context);
                     _updateUserStatus(user, 'active', context, viewModel);
@@ -358,7 +358,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               if (user.status == UserStatus.active)
                 ListTile(
                   leading: const Icon(Icons.block, color: Colors.red),
-                  title: Text(AppStrings.blockUser(context)), // âœ…
+                  title: Text(AppStrings.blockUser(context)), // ✅
                   onTap: () {
                     Navigator.pop(context);
                     _updateUserStatus(user, 'blocked', context, viewModel);
@@ -366,7 +366,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 ),
               ListTile(
                 leading: const Icon(Icons.mail),
-                title: Text(AppStrings.sendMessage(context)), // âœ…
+                title: Text(AppStrings.sendMessage(context)), // ✅
                 onTap: () {
                   Navigator.pop(context);
                   _sendMessage(user);
@@ -391,31 +391,31 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildDetailRow(AppStrings.email(context), user.email), // âœ…
+                _buildDetailRow(AppStrings.email(context), user.email), // ✅
                 _buildDetailRow(
-                    AppStrings.phoneNumber(context), user.phone), // âœ…
+                    AppStrings.phoneNumber(context), user.phone), // ✅
                 _buildDetailRow(
-                    AppStrings.accountType(context), user.type), // âœ…
+                    AppStrings.accountType(context), user.type), // ✅
                 if (user.companyName != null)
                   _buildDetailRow(AppStrings.companyName(context),
-                      user.companyName!), // âœ…
+                      user.companyName!), // ✅
                 if (user.businessName != null)
                   _buildDetailRow(AppStrings.businessName(context),
-                      user.businessName!), // âœ…
+                      user.businessName!), // ✅
                 _buildDetailRow(
-                    AppStrings.accountStatus(context), user.statusText), // âœ…
+                    AppStrings.accountStatus(context), user.statusText), // ✅
                 _buildDetailRow(AppStrings.registrationDate(context),
-                    '${user.createdAt.day}/${user.createdAt.month}/${user.createdAt.year}'), // âœ…
+                    '${user.createdAt.day}/${user.createdAt.month}/${user.createdAt.year}'), // ✅
                 if (user.rating != null)
                   _buildDetailRow(AppStrings.rating(context),
-                      user.rating!.toStringAsFixed(1)), // âœ…
+                      user.rating!.toStringAsFixed(1)), // ✅
               ],
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(AppStrings.close(context)), // âœ…
+              child: Text(AppStrings.close(context)), // ✅
             ),
           ],
         );
@@ -454,17 +454,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           title: Text(
             status == 'active'
                 ? AppStrings.activateAccount(context)
-                : AppStrings.blockUser(context), // âœ…
+                : AppStrings.blockUser(context), // ✅
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(AppStrings.confirmAction(context)), // âœ…
+              Text(AppStrings.confirmAction(context)), // ✅
               const SizedBox(height: 16),
               TextField(
                 controller: notesController,
                 decoration: InputDecoration(
-                  hintText: AppStrings.notesOptional(context), // âœ…
+                  hintText: AppStrings.notesOptional(context), // ✅
                   border: const OutlineInputBorder(),
                 ),
                 maxLines: 3,
@@ -474,13 +474,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(AppStrings.cancel(context)), // âœ…
+              child: Text(AppStrings.cancel(context)), // ✅
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, notesController.text),
               child: Text(status == 'active'
                   ? AppStrings.activate(context)
-                  : AppStrings.block(context)), // âœ…
+                  : AppStrings.block(context)), // ✅
             ),
           ],
         );
@@ -503,11 +503,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         final TextEditingController messageController = TextEditingController();
         return AlertDialog(
           title:
-              Text('${AppStrings.sendMessageTo(context)} ${user.name}'), // âœ…
+              Text('${AppStrings.sendMessageTo(context)} ${user.name}'), // ✅
           content: TextField(
             controller: messageController,
             decoration: InputDecoration(
-              hintText: AppStrings.typeYourMessageHere(context), // âœ…
+              hintText: AppStrings.typeYourMessageHere(context), // ✅
               border: const OutlineInputBorder(),
             ),
             maxLines: 5,
@@ -515,17 +515,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(AppStrings.cancel(context)), // âœ…
+              child: Text(AppStrings.cancel(context)), // ✅
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                      content: Text(AppStrings.messageSent(context))), // âœ…
+                      content: Text(AppStrings.messageSent(context))), // ✅
                 );
               },
-              child: Text(AppStrings.send(context)), // âœ…
+              child: Text(AppStrings.send(context)), // ✅
             ),
           ],
         );

@@ -38,9 +38,9 @@ class Invoice {
       id: json['id'],
       invoiceNumber: json['invoice_number'] ?? 'INV-${json['id']}',
       tenderId: json['tender_id'],
-      tenderTitle: json['tender_title'] ?? 'ظ…ظ†ط§ظ‚طµط© #${json['tender_id']}',
-      providerName: json['provider_name'] ?? 'ظ…ط²ظˆط¯',
-      companyName: json['company_name'] ?? 'ط·ط§ظ„ط¨ ط®ط¯ظ…ط©',
+      tenderTitle: json['tender_title'] ?? 'مناقصة #${json['tender_id']}',
+      providerName: json['provider_name'] ?? 'مزود',
+      companyName: json['company_name'] ?? 'طالب خدمة',
       amount: (json['amount'] ?? 0).toDouble(),
       commission: (json['commission'] ?? 0).toDouble(),
       netAmount: (json['net_amount'] ?? 0).toDouble(),
@@ -57,7 +57,7 @@ class Invoice {
   String get formattedNetAmount => '${netAmount.toStringAsFixed(0)} شيكل';
   String get formattedDueDate => dueDate != null
       ? DateFormat('yyyy-MM-dd').format(dueDate!)
-      : 'ط؛ظٹط± ظ…ط­ط¯ط¯';
+      : 'غير محدد';
   String get formattedCreatedAt => DateFormat('yyyy-MM-dd').format(createdAt);
   String get formattedPaidAt =>
       paidAt != null ? DateFormat('yyyy-MM-dd HH:mm').format(paidAt!) : '-';
@@ -65,13 +65,13 @@ class Invoice {
   String get arabicStatus {
     switch (status) {
       case 'pending':
-        return 'ظ…ط¹ظ„ظ‚ط©';
+        return 'معلقة';
       case 'paid':
-        return 'ظ…ط¯ظپظˆط¹ط©';
+        return 'مدفوعة';
       case 'cancelled':
-        return 'ظ…ظ„ط؛ط§ط©';
+        return 'ملغاة';
       default:
-        return 'ط؛ظٹط± ظ…ط¹ط±ظˆظپ';
+        return 'غير معروف';
     }
   }
 

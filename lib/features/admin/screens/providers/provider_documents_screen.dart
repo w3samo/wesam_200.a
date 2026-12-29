@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/features/admin/viewmodels/pending_providers_viewmodel.dart';
 import 'package:tenders_platform/features/admin/models/provider_model.dart';
@@ -67,19 +67,19 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
             children: [
               const Icon(Icons.warning, color: Colors.orange),
               const SizedBox(width: 8),
-              Text(AppStrings.insufficientDocuments(context)), // âœ…
+              Text(AppStrings.insufficientDocuments(context)), // ✅
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppStrings.cannotApproveProviderReason(context)), // âœ…
+              Text(AppStrings.cannotApproveProviderReason(context)), // ✅
               const SizedBox(height: 12),
 
               _buildRequirementItem(
-                AppStrings.requiredDocuments(context), // âœ…
-                AppStrings.requiredDocumentsMessage(context), // âœ…
+                AppStrings.requiredDocuments(context), // ✅
+                AppStrings.requiredDocumentsMessage(context), // ✅
               ),
 
               const SizedBox(height: 8),
@@ -93,16 +93,16 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 child: Column(
                   children: [
                     _buildDocumentStatus(
-                      AppStrings.uploadedDocumentsCount(context), // âœ…
-                      '${_viewModel.documents.length} ${AppStrings.documents(context)}', // âœ…
+                      AppStrings.uploadedDocumentsCount(context), // ✅
+                      '${_viewModel.documents.length} ${AppStrings.documents(context)}', // ✅
                       _viewModel.documents.length >= requiredDocumentsCount
                           ? Colors.green
                           : Colors.red,
                     ),
                     const SizedBox(height: 8),
                     _buildDocumentStatus(
-                      AppStrings.minimumRequired(context), // âœ…
-                      '$requiredDocumentsCount ${AppStrings.documents(context)}', // âœ…
+                      AppStrings.minimumRequired(context), // ✅
+                      '$requiredDocumentsCount ${AppStrings.documents(context)}', // ✅
                       const Color(0xFF0F5392),
                     ),
                   ],
@@ -113,7 +113,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
 
               if (_viewModel.documents.isNotEmpty) ...[
                 Text(
-                  AppStrings.uploadedDocuments(context), // âœ…
+                  AppStrings.uploadedDocuments(context), // ✅
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
@@ -121,7 +121,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                     .map((doc) => Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Text(
-                            'â€¢ ${doc.documentTypeText}',
+                            '• ${doc.documentTypeText}',
                             style: const TextStyle(fontSize: 12),
                           ),
                         ))
@@ -137,7 +137,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  AppStrings.requiredDocumentsList(context), // âœ…
+                  AppStrings.requiredDocumentsList(context), // ✅
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF0F5392),
@@ -149,7 +149,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(AppStrings.ok(context)), // âœ…
+              child: Text(AppStrings.ok(context)), // ✅
             ),
             ElevatedButton(
               onPressed: () {
@@ -160,7 +160,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 backgroundColor: const Color(0xFF0F5392),
                 foregroundColor: Colors.white,
               ),
-              child: Text(AppStrings.proceedAnyway(context)), // âœ…
+              child: Text(AppStrings.proceedAnyway(context)), // ✅
             ),
           ],
         ),
@@ -237,7 +237,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 children: [
                   const Icon(Icons.check_circle, color: Colors.green),
                   const SizedBox(width: 8),
-                  Text(AppStrings.approveProvider(context)), // âœ…
+                  Text(AppStrings.approveProvider(context)), // ✅
                 ],
               ),
               content: Column(
@@ -246,7 +246,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 children: [
                   Text(
                     AppStrings.confirmApproveProvider(
-                        context, widget.providerName), // âœ…
+                        context, widget.providerName), // ✅
                     style: const TextStyle(fontSize: 16),
                   ),
                   const SizedBox(height: 16),
@@ -265,7 +265,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                             Icon(Icons.verified, size: 16, color: Colors.green),
                             SizedBox(width: 8),
                             Text(
-                              'ط§ظ„ظˆط«ط§ط¦ظ‚ ظƒط§ظپظٹط©',
+                              'الوثائق كافية',
                               style: TextStyle(
                                 color: Colors.green,
                                 fontWeight: FontWeight.bold,
@@ -275,7 +275,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '${AppStrings.uploadedDocumentsCount(context)}: ${_viewModel.documents.length} ${AppStrings.documents(context)}', // âœ…
+                          '${AppStrings.uploadedDocumentsCount(context)}: ${_viewModel.documents.length} ${AppStrings.documents(context)}', // ✅
                           style: const TextStyle(fontSize: 12),
                         ),
                       ],
@@ -283,14 +283,14 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    AppStrings.additionalNotesOptional(context), // âœ…
+                    AppStrings.additionalNotesOptional(context), // ✅
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: notesController,
                     decoration: InputDecoration(
-                      hintText: AppStrings.enterApprovalNotes(context), // âœ…
+                      hintText: AppStrings.enterApprovalNotes(context), // ✅
                       border: const OutlineInputBorder(),
                       contentPadding: const EdgeInsets.all(12),
                     ),
@@ -316,7 +316,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                                   size: 14, color: Color(0xFF0F5392)),
                               SizedBox(width: 4),
                               Text(
-                                'ظ…ظ„ط§ط­ط¸ط§طھظƒ:',
+                                'ملاحظاتك:',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -339,7 +339,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(AppStrings.cancel(context)), // âœ…
+                  child: Text(AppStrings.cancel(context)), // ✅
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -351,7 +351,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content:
-                              Text(AppStrings.notesTooLong(context)), // âœ…
+                              Text(AppStrings.notesTooLong(context)), // ✅
                           backgroundColor: Colors.red,
                         ),
                       );
@@ -359,7 +359,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                     }
                     Navigator.pop(context, notesController.text);
                   },
-                  child: Text(AppStrings.confirmApproval(context)), // âœ…
+                  child: Text(AppStrings.confirmApproval(context)), // ✅
                 ),
               ],
             );
@@ -392,7 +392,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 Expanded(
                   child: Text(
                     AppStrings.providerApproved(
-                        context, widget.providerName), // âœ…
+                        context, widget.providerName), // ✅
                   ),
                 ),
               ],
@@ -415,7 +415,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child:
-                      Text(AppStrings.providerApprovalFailed(context)), // âœ…
+                      Text(AppStrings.providerApprovalFailed(context)), // ✅
                 ),
               ],
             ),
@@ -428,12 +428,12 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
           await showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: Text(AppStrings.errorDetails(context)), // âœ…
+              title: Text(AppStrings.errorDetails(context)), // ✅
               content: Text(_viewModel.errorMessage!),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(AppStrings.ok(context)), // âœ…
+                  child: Text(AppStrings.ok(context)), // ✅
                 ),
               ],
             ),
@@ -453,7 +453,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
             children: [
               const CircularProgressIndicator(),
               const SizedBox(width: 16),
-              Text(AppStrings.downloadingFile(context)), // âœ…
+              Text(AppStrings.downloadingFile(context)), // ✅
             ],
           ),
         ),
@@ -461,7 +461,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
 
       final adminService = AdminService();
 
-      // ظ…ط­ط§ظˆظ„ط© 1: ط§ط³طھط®ط¯ط§ظ… ظ…ط³ط§ط± ط§ظ„ظ…ط³ط¤ظˆظ„
+      // محاولة 1: استخدام مسار المسؤول
       try {
         final result = await adminService.downloadDocumentAsAdmin(document.id);
 
@@ -477,7 +477,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                  AppStrings.fileDownloaded(context, document.fileName)), // âœ…
+                  AppStrings.fileDownloaded(context, document.fileName)), // ✅
               backgroundColor: Colors.green,
             ),
           );
@@ -489,14 +489,14 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ظ…ط­ط§ظˆظ„ط© 2: ط§ط³طھط®ط¯ط§ظ… ظ…ط³ط§ط± ط§ظ„ظ…ط³طھط®ط¯ظ… ط§ظ„ط¹ط§ط¯ظٹ ظ…ط¹ ط§ظ„طھظˆظƒظ†
+      // محاولة 2: استخدام مسار المستخدم العادي مع التوكن
       try {
-        // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„طھظˆظƒظ† ظ…ظ† storage
+        // الحصول على التوكن من storage
         final token = await Storage().getToken();
 
         if (token == null) {
           if (!mounted) return;
-          throw Exception(AppStrings.tokenNotFound(context)); // âœ…
+          throw Exception(AppStrings.tokenNotFound(context)); // ✅
         }
 
         final dio = Dio();
@@ -523,7 +523,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                  AppStrings.fileDownloaded(context, document.fileName)), // âœ…
+                  AppStrings.fileDownloaded(context, document.fileName)), // ✅
               backgroundColor: Colors.green,
             ),
           );
@@ -535,12 +535,12 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
         // Best-effort: failure is intentionally ignored here.
       }
 
-      // ظ…ط­ط§ظˆظ„ط© 3: ط§ط³طھط®ط¯ط§ظ… ط±ط§ط¨ط· ط§ظ„ط¹ط±ط¶ ط§ظ„ظ…ط¨ط§ط´ط±
+      // محاولة 3: استخدام رابط العرض المباشر
       try {
         if (!mounted) return;
         Navigator.of(context).pop();
 
-        // ظپطھط­ ط±ط§ط¨ط· ط§ظ„ط¹ط±ط¶ ظ…ط¨ط§ط´ط±ط©
+        // فتح رابط العرض مباشرة
         final viewUrl = '${AppConstants.baseUrl}/storage/${document.filePath}';
 
         if (await canLaunchUrl(Uri.parse(viewUrl))) {
@@ -555,7 +555,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
       }
 
       if (!mounted) return;
-      throw Exception(AppStrings.allDownloadAttemptsFailed(context)); // âœ…
+      throw Exception(AppStrings.allDownloadAttemptsFailed(context)); // ✅
     } catch (e) {
       if (context.mounted) {
         if (!mounted) return;
@@ -563,7 +563,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('â‌Œ ${AppStrings.error(context)}: $e'), // âœ…
+            content: Text('❌ ${AppStrings.error(context)}: $e'), // ✅
             backgroundColor: Colors.red,
           ),
         );
@@ -573,7 +573,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
 
   Future<void> _viewDocument(ProviderDocument document) async {
     try {
-      // ظ…ط­ط§ظˆظ„ط© ظپطھط­ ط±ط§ط¨ط· ط§ظ„ط¹ط±ط¶ ط§ظ„ظ…ط¨ط§ط´ط±
+      // محاولة فتح رابط العرض المباشر
       final viewUrl = '${AppConstants.baseUrl}/storage/${document.filePath}';
 
       if (await canLaunchUrl(Uri.parse(viewUrl))) {
@@ -583,14 +583,14 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
           webOnlyWindowName: '_blank',
         );
       } else {
-        // ط¥ط°ط§ ظپط´ظ„طŒ ط­ط§ظˆظ„ ط§ظ„طھط­ظ…ظٹظ„
+        // إذا فشل، حاول التحميل
         await _downloadDocument(document);
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${AppStrings.documentViewFailed(context)}: $e'), // âœ…
+          content: Text('${AppStrings.documentViewFailed(context)}: $e'), // ✅
           backgroundColor: Colors.red,
         ),
       );
@@ -633,15 +633,15 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
     switch (status) {
       case 'approved':
         color = Colors.green;
-        text = AppStrings.approved(context); // âœ…
+        text = AppStrings.approved(context); // ✅
         break;
       case 'rejected':
         color = Colors.red;
-        text = AppStrings.rejected(context); // âœ…
+        text = AppStrings.rejected(context); // ✅
         break;
       default:
         color = Colors.orange;
-        text = AppStrings.pendingReview(context); // âœ…
+        text = AppStrings.pendingReview(context); // ✅
     }
 
     return Container(
@@ -666,20 +666,20 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Text(
-              '${AppStrings.documentsFor(context)}: ${widget.providerName}'), // âœ…
+              '${AppStrings.documentsFor(context)}: ${widget.providerName}'), // ✅
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () => _loadDocuments(),
-              tooltip: AppStrings.refresh(context), // âœ…
+              tooltip: AppStrings.refresh(context), // ✅
             ),
             IconButton(
               icon: const Icon(Icons.logout),
               onPressed: () => _confirmLogout(context),
-              tooltip: AppStrings.logout(context), // âœ…
+              tooltip: AppStrings.logout(context), // ✅
             ),
           ],
         ),
@@ -707,7 +707,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () => _loadDocuments(),
-                        child: Text(AppStrings.retry(context)), // âœ…
+                        child: Text(AppStrings.retry(context)), // ✅
                       ),
                     ],
                   ),
@@ -723,13 +723,13 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                           size: 64, color: Colors.grey),
                       const SizedBox(height: 16),
                       Text(
-                        AppStrings.noDocumentsUploaded(context), // âœ…
+                        AppStrings.noDocumentsUploaded(context), // ✅
                         style:
                             const TextStyle(fontSize: 18, color: Colors.grey),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        AppStrings.providerNoDocuments(context), // âœ…
+                        AppStrings.providerNoDocuments(context), // ✅
                         style: const TextStyle(color: Colors.grey),
                       ),
                     ],
@@ -759,7 +759,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                             label: Text(
                               _isApproving
                                   ? AppStrings.approving(context)
-                                  : AppStrings.approveProvider(context), // âœ…
+                                  : AppStrings.approveProvider(context), // ✅
                             ),
                             onPressed: _isApproving
                                 ? null
@@ -872,7 +872,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${AppStrings.notes(context)}: ${document.notes!}', // âœ…
+                        '${AppStrings.notes(context)}: ${document.notes!}', // ✅
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF0F5392),
@@ -889,7 +889,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.visibility, size: 16),
-                    label: Text(AppStrings.viewDocument(context)), // âœ…
+                    label: Text(AppStrings.viewDocument(context)), // ✅
                     onPressed: () => _viewDocument(document),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFF0F5392)),
@@ -900,7 +900,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.download, size: 16),
-                    label: Text(AppStrings.download(context)), // âœ…
+                    label: Text(AppStrings.download(context)), // ✅
                     onPressed: () => _downloadDocument(document),
                   ),
                 ),
@@ -909,7 +909,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.info_outline, size: 16),
-              label: Text(AppStrings.documentInfo(context)), // âœ…
+              label: Text(AppStrings.documentInfo(context)), // ✅
               onPressed: () => _showDocumentInfo(document),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: Colors.orange.shade300),
@@ -931,32 +931,32 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-                '${AppStrings.fileName(context)}: ${document.fileName}'), // âœ…
+                '${AppStrings.fileName(context)}: ${document.fileName}'), // ✅
             const SizedBox(height: 8),
             Text(
-                '${AppStrings.fileSize(context)}: ${(document.fileSize / 1024).toStringAsFixed(1)} KB'), // âœ…
+                '${AppStrings.fileSize(context)}: ${(document.fileSize / 1024).toStringAsFixed(1)} KB'), // ✅
             const SizedBox(height: 8),
             Text(
-                '${AppStrings.documentType(context)}: ${document.documentTypeText}'), // âœ…
+                '${AppStrings.documentType(context)}: ${document.documentTypeText}'), // ✅
             const SizedBox(height: 8),
-            Text('${AppStrings.status(context)}: ${document.status}'), // âœ…
+            Text('${AppStrings.status(context)}: ${document.status}'), // ✅
             if (document.notes != null && document.notes!.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('${AppStrings.notes(context)}: ${document.notes}'), // âœ…
+              Text('${AppStrings.notes(context)}: ${document.notes}'), // ✅
             ],
             const SizedBox(height: 8),
             Text(
-                '${AppStrings.uploadDate(context)}: ${document.createdAt.toString().substring(0, 10)}'), // âœ…
+                '${AppStrings.uploadDate(context)}: ${document.createdAt.toString().substring(0, 10)}'), // ✅
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(AppStrings.close(context)), // âœ…
+            child: Text(AppStrings.close(context)), // ✅
           ),
           ElevatedButton(
             onPressed: () => _downloadDocument(document),
-            child: Text(AppStrings.download(context)), // âœ…
+            child: Text(AppStrings.download(context)), // ✅
           ),
         ],
       ),
@@ -967,12 +967,12 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
     showDialog(
       context: parentContext,
       builder: (dialogContext) => AlertDialog(
-        title: Text(AppStrings.confirmLogout(context)), // âœ…
-        content: Text(AppStrings.confirmLogoutMessage(context)), // âœ…
+        title: Text(AppStrings.confirmLogout(context)), // ✅
+        content: Text(AppStrings.confirmLogoutMessage(context)), // ✅
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text(AppStrings.cancel(context)), // âœ…
+            child: Text(AppStrings.cancel(context)), // ✅
           ),
           TextButton(
             onPressed: () async {
@@ -982,7 +982,7 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
               parentContext.go('/login');
             },
             child: Text(
-              AppStrings.logout(context), // âœ…
+              AppStrings.logout(context), // ✅
               style: const TextStyle(color: Colors.red),
             ),
           ),

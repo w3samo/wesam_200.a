@@ -4,7 +4,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/financial_service.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
 import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background.dart';
@@ -160,12 +160,12 @@ class _ProviderInvoicesPageState extends State<ProviderInvoicesPage> {
       if (!mounted) return;
       Navigator.pop(context);
 
-      // ط­ظپط¸ ط§ظ„ظ…ظ„ظپ
+      // حفظ الملف
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/${invoice.invoiceNumber}.pdf');
       await file.writeAsBytes(pdfBytes);
 
-      // ظپطھط­ ط§ظ„ظ…ظ„ظپ
+      // فتح الملف
       await OpenFilex.open(file.path);
 
       if (!mounted) return;

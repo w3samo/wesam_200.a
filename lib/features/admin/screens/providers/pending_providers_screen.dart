@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/features/admin/screens/providers/provider_documents_screen.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import '../../viewmodels/pending_providers_viewmodel.dart';
@@ -30,7 +30,7 @@ class _PendingProvidersScreenState extends State<PendingProvidersScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Text(AppStrings.pendingProviders(context)), // âœ…
           actions: [

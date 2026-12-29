@@ -150,6 +150,11 @@ class MyApp extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       elevation: 0,
+                      textStyle: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   outlinedButtonTheme: OutlinedButtonThemeData(
@@ -159,6 +164,11 @@ class MyApp extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       side: const BorderSide(color: brandBlue),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   textTheme: const TextTheme(

@@ -65,12 +65,14 @@ class _CompanyLayoutState extends State<CompanyLayout> {
                 selectedItemColor: AppColors.primary,
                 unselectedItemColor: AppColors.gray,
                 selectedLabelStyle: const TextStyle(
+                  fontFamily: 'Cairo',
                   fontWeight: FontWeight.w700,
-                  fontSize: 12,
+                  fontSize: 10.5,
                 ),
                 unselectedLabelStyle: const TextStyle(
+                  fontFamily: 'Cairo',
                   fontWeight: FontWeight.w500,
-                  fontSize: 12,
+                  fontSize: 10.5,
                 ),
                 items: [
                   BottomNavigationBarItem(

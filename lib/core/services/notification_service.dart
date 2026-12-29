@@ -9,7 +9,7 @@ import '../utils/storage.dart';
 
 class NotificationService {
   final ApiClient _apiClient = ApiClient();
-// ط¥ط¶ط§ظپط© ط¥ط´ط¹ط§ط±ط§طھ طھط¬ط±ظٹط¨ظٹط© ظ„ظ„ظ…ط³طھط®ط¯ظ… ط§ظ„ط­ط§ظ„ظٹ
+// إضافة إشعارات تجريبية للمستخدم الحالي
   Future<void> addTestNotifications() async {
     try {
       final storage = Storage();
@@ -21,35 +21,35 @@ class NotificationService {
         return;
       }
 
-      // ط¥ط¶ط§ظپط© ط¥ط´ط¹ط§ط±ط§طھ طھط¬ط±ظٹط¨ظٹط©
+      // إضافة إشعارات تجريبية
       final testNotifications = [
         {
-          'title': 'ظ…ط±ط­ط¨ط§ظ‹ ط¨ظƒ ظپظٹ ط§ظ„ظ…ظ†طµط©! ًںژ‰',
+          'title': 'مرحباً بك في المنصة! 🎉',
           'message':
-              'ظ†طھظ…ظ†ظ‰ ظ„ظƒ طھط¬ط±ط¨ط© ظ…ظ…طھط§ط²ط© ظ…ط¹ ظ…ظ†طµط© ط§ظ„ظ…ظ†ط§ظ‚طµط§طھ',
+              'نتمنى لك تجربة ممتازة مع منصة المناقصات',
           'type': 'system',
         },
         {
-          'title': 'ظ…ظ†ط§ظ‚طµط© ط¬ط¯ظٹط¯ط© ظپظٹ ط§ظ„ط¨ظ†ط§ط، ًںڈ—ï¸ڈ',
+          'title': 'مناقصة جديدة في البناء 🏗️',
           'message':
-              'طھظ… ظ†ط´ط± ظ…ظ†ط§ظ‚طµط© ط¬ط¯ظٹط¯ط©: "طھظˆط±ظٹط¯ ظ…ظˆط§ط¯ ط¨ظ†ط§ط،"',
+              'تم نشر مناقصة جديدة: "توريد مواد بناء"',
           'type': 'tender',
         },
       ];
 
-      // ط¥ط¶ط§ظپط© ط¥ط´ط¹ط§ط± ط®ط§طµ ط­ط³ط¨ ظ†ظˆط¹ ط§ظ„ظ…ط³طھط®ط¯ظ…
+      // إضافة إشعار خاص حسب نوع المستخدم
       if (userType == 'company') {
         testNotifications.add({
-          'title': 'ط¹ط±ط¶ ط¬ط¯ظٹط¯ ط¹ظ„ظ‰ ظ…ظ†ط§ظ‚طµطھظƒ ًں“‹',
+          'title': 'عرض جديد على مناقصتك 📋',
           'message':
-              'ظ‚ط¯ظ… ظ…ط²ظˆط¯ "ط·ط§ظ„ط¨ ط®ط¯ظ…ط© ط§ظ„ط¨ظ†ط§ط، ط§ظ„ط­ط¯ظٹط«" ط¹ط±ط¶ظ‹ط§ ط¹ظ„ظ‰ ظ…ظ†ط§ظ‚طµطھظƒ "طھظˆط±ظٹط¯ ط£ط¬ظ‡ط²ط© ط­ط§ط³ظˆط¨"',
+              'قدم مزود "طالب خدمة البناء الحديث" عرضًا على مناقصتك "توريد أجهزة حاسوب"',
           'type': 'bid_submitted',
         });
       } else if (userType == 'provider') {
         testNotifications.add({
-          'title': 'ظ…ط¨ط±ظˆظƒ! ظپط²طھ ط¨ط§ظ„ظ…ظ†ط§ظ‚طµط© ًںڈ†',
+          'title': 'مبروك! فزت بالمناقصة 🏆',
           'message':
-              'ظ„ظ‚ط¯ ظپط²طھ ط¨ظ…ظ†ط§ظ‚طµط© "طھظ†ط¸ظٹظپ ظ…ظ†ط§ط²ظ„ ط±ظپط­" ط¨ظ‚ظٹظ…ط© 90,000 شيكل',
+              'ظ„ظ‚ط¯ ظپط²طھ ط¨ظ…ظ†ط§ظ‚طµط© "تنظيف منازل رفح" ط¨ظ‚ظٹظ…ط© 90,000 شيكل',
           'type': 'bid_won',
         });
       }
@@ -69,7 +69,7 @@ class NotificationService {
     }
   }
 
-  // ط¬ظ„ط¨ ط¥ط´ط¹ط§ط±ط§طھظٹ
+  // جلب إشعاراتي
   Future<Map<String, dynamic>> getMyNotifications({
     int page = 1,
     int perPage = 20,
@@ -86,43 +86,43 @@ class NotificationService {
       final data = response.data;
 
       if (data['success'] == true && data['data'] != null) {
-        // âڑ ï¸ڈ ط§ظ„طھطµط­ظٹط­ ظ‡ظ†ط§: ط§ظ„ط¨ظٹط§ظ†ط§طھ طھط£طھظٹ ظپظٹ data['data']['notifications']['data']
+        // ⚠️ التصحيح هنا: البيانات تأتي في data['data']['notifications']['data']
         List<dynamic> notificationsData;
 
-        // ط§ظ„ط­ط§ظ„ط© 1: ط¨ظ†ط§ط، JSON ط§ظ„ط¬ط¯ظٹط¯ (ظƒظ…ط§ ظٹط¸ظ‡ط± ظپظٹ ط§ظ„ظƒظˆظ†ط³ظˆظ„)
+        // الحالة 1: بناء JSON الجديد (كما يظهر في الكونسول)
         if (data['data'] is Map &&
             data['data']['notifications'] is Map &&
             data['data']['notifications']['data'] is List) {
           notificationsData =
               data['data']['notifications']['data'] as List<dynamic>;
         }
-        // ط§ظ„ط­ط§ظ„ط© 2: ط¨ظ†ط§ط، JSON ط§ظ„ظ‚ط¯ظٹظ…
+        // الحالة 2: بناء JSON القديم
         else if (data['data']['data'] is List) {
           notificationsData = data['data']['data'] as List<dynamic>;
         }
-        // ط§ظ„ط­ط§ظ„ط© 3: ط§ظ„ط¨ظٹط§ظ†ط§طھ ظ…ط¨ط§ط´ط±ط©
+        // الحالة 3: البيانات مباشرة
         else if (data['data'] is List) {
           notificationsData = data['data'] as List<dynamic>;
         } else {
           notificationsData = [];
         }
 
-        // طھط­ظˆظٹظ„ ط§ظ„ط¨ظٹط§ظ†ط§طھ
+        // تحويل البيانات
         final List<NotificationModel> notifications = [];
         for (var json in notificationsData) {
           try {
             if (json is Map<String, dynamic>) {
-              // ط§ظ„طھط£ظƒط¯ ظ…ظ† ط£ظ† ط§ظ„ط­ظ‚ظˆظ„ ظ…ظˆط¬ظˆط¯ط©
+              // التأكد من أن الحقول موجودة
               final notificationJson = Map<String, dynamic>.from(json);
 
-              // طھط­ظˆظٹظ„ ط§ظ„ط­ظ‚ظˆظ„ ظ„طھظ†ط§ط³ط¨ ط§ظ„ظ…ظˆط¯ظٹظ„
+              // تحويل الحقول لتناسب الموديل
               notificationJson['is_read'] =
                   json['read_at'] != null || json['is_read'] == 1;
               notificationJson['created_at'] = json['created_at'] ??
                   json['createdAt'] ??
                   DateTime.now().toIso8601String();
 
-              // ط¥ط°ط§ ظƒط§ظ† ظ‡ظ†ط§ظƒ data ظƒظ€ JSON string
+              // إذا كان هناك data كـ JSON string
               if (json['data'] is String &&
                   (json['data'] as String).isNotEmpty) {
                 try {
@@ -142,7 +142,7 @@ class NotificationService {
           }
         }
 
-        // ط§ط³طھط®ط±ط§ط¬ ط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ ظ…ظ† JSON ط§ظ„ط¬ط¯ظٹط¯
+        // استخراج الإحصائيات من JSON الجديد
         final unreadCount = (data['data']['stats']?['unread_count'] as int?) ??
             (data['unread_count'] as int?) ??
             0;
@@ -166,20 +166,20 @@ class NotificationService {
         'success': false,
         'notifications': [],
         'unread_count': 0,
-        'message': data['message'] ?? 'ظپط´ظ„ ظپظٹ ط¬ظ„ط¨ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ'
+        'message': data['message'] ?? 'فشل في جلب الإشعارات'
       };
     } catch (e) {
       return {
         'success': false,
         'notifications': [],
         'unread_count': 0,
-        'message': 'ط®ط·ط£ ظپظٹ ط§ظ„ط§طھطµط§ظ„: $e'
+        'message': 'خطأ في الاتصال: $e'
       };
     }
   }
-// ظپظٹ notification_service.dart - ط£ط¶ظپ ظ‡ط°ظ‡ ط§ظ„ط¯ظˆط§ظ„ ط¨ط¹ط¯ ط§ظ„ط¯ظˆط§ظ„ ط§ظ„ظ…ظˆط¬ظˆط¯ط©:
+// في notification_service.dart - أضف هذه الدوال بعد الدوال الموجودة:
 
-// ط¥ظ†ط´ط§ط، ط¥ط´ط¹ط§ط± ط¹ط§ظ…
+// إنشاء إشعار عام
   Future<Map<String, dynamic>> createNotification({
     required int userId,
     required String title,
@@ -210,18 +210,18 @@ class NotificationService {
       final responseData = response.data;
       return {
         'success': responseData['success'] == true,
-        'message': responseData['message'] ?? 'طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ط¥ط´ط¹ط§ط±',
+        'message': responseData['message'] ?? 'تم إنشاء الإشعار',
         'notification_id': responseData['notification_id'] ?? 0,
       };
     } catch (e) {
       return {
         'success': false,
-        'message': 'ط®ط·ط£: $e',
+        'message': 'خطأ: $e',
       };
     }
   }
 
-// ط¬ظ„ط¨ ط¹ط¯ط¯ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ ط؛ظٹط± ط§ظ„ظ…ظ‚ط±ظˆط،ط©
+// جلب عدد الإشعارات غير المقروءة
   Future<int> getUnreadCount() async {
     try {
       final response = await _apiClient.get('/api/notifications/unread-count');
@@ -237,7 +237,7 @@ class NotificationService {
     }
   }
 
-// طھط­ط¯ظٹط« ظˆط¸ظٹظپط© ط¥ط±ط³ط§ظ„ ط¥ط´ط¹ط§ط± طھظ‚ط¯ظٹظ… ط§ظ„ط¹ط±ط¶ ظ„ط§ط³طھط®ط¯ط§ظ… ط§ظ„ظ€ endpoint ط§ظ„طµط­ظٹط­
+// تحديث وظيفة إرسال إشعار تقديم العرض لاستخدام الـ endpoint الصحيح
   Future<Map<String, dynamic>> sendBidSubmittedNotificationV2({
     required int tenderId,
     required int bidId,
@@ -253,36 +253,36 @@ class NotificationService {
           'bid_id': bidId,
           'tender_title': tenderTitle,
           'provider_name': providerName,
-          // ظ„ط§ طھط±ط³ظ„ company_user_id - ط³ظٹط£ط®ط°ظ‡ ط§ظ„ظ€ Laravel ظ…ظ† ط§ظ„ظ…ظ†ط§ظ‚طµط©
+          // لا ترسل company_user_id - سيأخذه الـ Laravel من المناقصة
         },
       );
 
       final data = response.data;
       return {
         'success': data['success'] == true,
-        'message': data['message'] ?? 'طھظ… ط¥ط±ط³ط§ظ„ ط§ظ„ط¥ط´ط¹ط§ط±',
+        'message': data['message'] ?? 'تم إرسال الإشعار',
         'notification_id': data['notification_id'] ?? 0,
       };
     } catch (e) {
-      // âœ… ط§ظ„ط·ط±ظٹظ‚ط© ط§ظ„ط¨ط¯ظٹظ„ط© ط§ظ„ظ…ط­ط³ظ†ط©
+      // ✅ الطريقة البديلة المحسنة
       try {
-        // ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ token ظˆط§ظ„ظ…ط¹ظ„ظˆظ…ط§طھ
+        // الحصول على token والمعلومات
         final storage = Storage();
         final token = await storage.getToken();
 
         if (token == null) {
           return {
             'success': false,
-            'message': 'ط؛ظٹط± ظ…طµط±ط­ - ظٹط¬ط¨ طھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„',
+            'message': 'غير مصرح - يجب تسجيل الدخول',
           };
         }
 
-        // ط¥ظ†ط´ط§ط، ط¥ط´ط¹ط§ط± ظ…ط¨ط§ط´ط± ط¨ط§ط³طھط®ط¯ط§ظ… API
+        // إنشاء إشعار مباشر باستخدام API
         return await createNotification(
           userId: companyUserId,
-          title: 'ط¹ط±ط¶ ط¬ط¯ظٹط¯ ط¹ظ„ظ‰ ظ…ظ†ط§ظ‚طµطھظƒ ًں“‹',
+          title: 'عرض جديد على مناقصتك 📋',
           message:
-              'ظ‚ط¯ظ… $providerName ط¹ط±ط¶ظ‹ط§ ط¹ظ„ظ‰ ظ…ظ†ط§ظ‚طµطھظƒ "$tenderTitle"',
+              'قدم $providerName عرضًا على مناقصتك "$tenderTitle"',
           type: 'bid_submitted',
           tenderId: tenderId,
           bidId: bidId,
@@ -297,13 +297,13 @@ class NotificationService {
       } catch (e2) {
         return {
           'success': false,
-          'message': 'ط®ط·ط£: $e',
+          'message': 'خطأ: $e',
         };
       }
     }
   }
 
-// طھط­ط¯ظٹط« ظˆط¸ظٹظپط© ط¥ط±ط³ط§ظ„ ط¥ط´ط¹ط§ط± ط§ظ„ظپظˆط² ظ„ط§ط³طھط®ط¯ط§ظ… ط§ظ„ظ€ endpoint ط§ظ„طµط­ظٹط­
+// تحديث وظيفة إرسال إشعار الفوز لاستخدام الـ endpoint الصحيح
   Future<Map<String, dynamic>> sendBidWonNotificationV2({
     required int tenderId,
     required int bidId,
@@ -328,16 +328,16 @@ class NotificationService {
       final data = response.data;
       return {
         'success': data['success'] == true,
-        'message': data['message'] ?? 'طھظ… ط¥ط±ط³ط§ظ„ ط§ظ„ط¥ط´ط¹ط§ط±',
+        'message': data['message'] ?? 'تم إرسال الإشعار',
         'notification_id': data['notification_id'] ?? 0,
       };
     } catch (e) {
-      // ط§ظ„ط·ط±ظٹظ‚ط© ط§ظ„ط¨ط¯ظٹظ„ط©: ط¥ظ†ط´ط§ط، ط¥ط´ط¹ط§ط± ظ…ط¨ط§ط´ط±
+      // الطريقة البديلة: إنشاء إشعار مباشر
       return await createNotification(
         userId: providerUserId,
-        title: 'ظ…ط¨ط±ظˆظƒ! ظپط²طھ ط¨ط§ظ„ظ…ظ†ط§ظ‚طµط© ًںڈ†',
+        title: 'مبروك! فزت بالمناقصة 🏆',
         message:
-            'ظ„ظ‚ط¯ ظپط²طھ ط¨ظ…ظ†ط§ظ‚طµط© "$tenderTitle" ظ…ظ† $companyName '
+            'لقد فزت بمناقصة "$tenderTitle" من $companyName '
             'ط¨ظ‚ظٹظ…ط© ${winningAmount.toStringAsFixed(0)} شيكل',
         type: 'bid_won',
         tenderId: tenderId,
@@ -354,11 +354,11 @@ class NotificationService {
     }
   }
 
-// ط¯ط§ظ„ط© ظ„ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ ظ…ط¹ ط§ظ„طھط­ط¯ظٹط« ط§ظ„طھظ„ظ‚ط§ط¦ظٹ
+// دالة للحصول على الإشعارات مع التحديث التلقائي
   Stream<List<NotificationModel>> getNotificationsStream() {
     final streamController = StreamController<List<NotificationModel>>();
 
-    // ظ…ط­ط§ظƒط§ط© طھط­ط¯ظٹط« ط¯ظˆط±ظٹ ظƒظ„ 30 ط«ط§ظ†ظٹط©
+    // محاكاة تحديث دوري كل 30 ثانية
     Timer.periodic(const Duration(seconds: 30), (timer) async {
       try {
         final notifications = await getMyNotifications(page: 1, perPage: 10);
@@ -374,7 +374,7 @@ class NotificationService {
     return streamController.stream;
   }
 
-  // ط¬ظ„ط¨ ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ
+  // جلب إحصائيات الإشعارات
   Future<Map<String, dynamic>> getNotificationStats() async {
     try {
       final response = await _apiClient.get(ApiEndpoints.notificationStats);
@@ -398,7 +398,7 @@ class NotificationService {
         'unread': 0,
         'read': 0,
         'today': 0,
-        'message': data['message'] ?? 'ظپط´ظ„ ظپظٹ ط¬ظ„ط¨ ط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ'
+        'message': data['message'] ?? 'فشل في جلب الإحصائيات'
       };
     } catch (e) {
       return {
@@ -407,12 +407,12 @@ class NotificationService {
         'unread': 0,
         'read': 0,
         'today': 0,
-        'message': 'ط®ط·ط£ ظپظٹ ط§ظ„ط§طھطµط§ظ„: $e'
+        'message': 'خطأ في الاتصال: $e'
       };
     }
   }
 
-  // طھط¹ظ„ظٹظ… ط¥ط´ط¹ط§ط± ظƒظ…ظ‚ط±ظˆط،
+  // تعليم إشعار كمقروء
   Future<Map<String, dynamic>> markAsRead(int notificationId) async {
     try {
       final response = await _apiClient.put(
@@ -425,13 +425,13 @@ class NotificationService {
         return {'success': true, 'message': data['message']};
       }
 
-      return {'success': false, 'message': data['message'] ?? 'ظپط´ظ„'};
+      return {'success': false, 'message': data['message'] ?? 'فشل'};
     } catch (e) {
-      return {'success': false, 'message': 'ط®ط·ط£: $e'};
+      return {'success': false, 'message': 'خطأ: $e'};
     }
   }
 
-  // طھط¹ظ„ظٹظ… ط¬ظ…ظٹط¹ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ ظƒظ…ظ‚ط±ظˆط،ط©
+  // تعليم جميع الإشعارات كمقروءة
   Future<Map<String, dynamic>> markAllAsRead() async {
     try {
       final response = await _apiClient.put('/api/notifications/mark-all-read');
@@ -442,13 +442,13 @@ class NotificationService {
         return {'success': true, 'message': data['message']};
       }
 
-      return {'success': false, 'message': data['message'] ?? 'ظپط´ظ„'};
+      return {'success': false, 'message': data['message'] ?? 'فشل'};
     } catch (e) {
-      return {'success': false, 'message': 'ط®ط·ط£: $e'};
+      return {'success': false, 'message': 'خطأ: $e'};
     }
   }
 
-  // ط¥ط±ط³ط§ظ„ ط¥ط´ط¹ط§ط± ط§ط®طھط¨ط§ط± (ظ„ظ„ط£ط¯ظ…ظ† ظپظ‚ط·)
+  // إرسال إشعار اختبار (للأدمن فقط)
   Future<Map<String, dynamic>> sendTestNotification({
     required String title,
     required String message,
@@ -475,12 +475,12 @@ class NotificationService {
         'sent_count': data['sent_count'] ?? 0,
       };
     } catch (e) {
-      return {'success': false, 'message': 'ط®ط·ط£: $e'};
+      return {'success': false, 'message': 'خطأ: $e'};
     }
   }
-  // ظپظٹ lib/core/services/notification_service.dart - ط¥ط¶ط§ظپط© ظ‡ط°ظ‡ ط§ظ„ط¯ظˆط§ظ„:
+  // في lib/core/services/notification_service.dart - إضافة هذه الدوال:
 
-  // ط¥ط±ط³ط§ظ„ ط¥ط´ط¹ط§ط± ط¹ظ†ط¯ طھظ‚ط¯ظٹظ… ط¹ط±ط¶ ط¬ط¯ظٹط¯
+  // إرسال إشعار عند تقديم عرض جديد
   Future<Map<String, dynamic>> sendBidSubmittedNotification({
     required int tenderId,
     required int bidId,
@@ -497,9 +497,9 @@ class NotificationService {
           'tender_title': tenderTitle,
           'provider_name': providerName,
           'company_user_id': companyUserId,
-          'title': 'ط¹ط±ط¶ ط¬ط¯ظٹط¯ ط¹ظ„ظ‰ ظ…ظ†ط§ظ‚طµطھظƒ ًں“‹',
+          'title': 'عرض جديد على مناقصتك 📋',
           'message':
-              'ظ‚ط¯ظ… $providerName ط¹ط±ط¶ظ‹ط§ ط¹ظ„ظ‰ ظ…ظ†ط§ظ‚طµطھظƒ "$tenderTitle"',
+              'قدم $providerName عرضًا على مناقصتك "$tenderTitle"',
           'type': 'bid_submitted',
         },
       );
@@ -507,15 +507,15 @@ class NotificationService {
       final data = response.data;
       return {
         'success': data['success'] == true,
-        'message': data['message'] ?? 'طھظ… ط¥ط±ط³ط§ظ„ ط§ظ„ط¥ط´ط¹ط§ط±',
+        'message': data['message'] ?? 'تم إرسال الإشعار',
         'notification_id': data['notification_id'] ?? 0,
       };
     } catch (e) {
-      return {'success': false, 'message': 'ط®ط·ط£: $e'};
+      return {'success': false, 'message': 'خطأ: $e'};
     }
   }
 
-  // ط¥ط±ط³ط§ظ„ ط¥ط´ط¹ط§ط± ط¹ظ†ط¯ ظپظˆط² ظ…ط²ظˆط¯ ط¨ط§ظ„ظ…ظ†ط§ظ‚طµط©
+  // إرسال إشعار عند فوز مزود بالمناقصة
   Future<Map<String, dynamic>> sendBidWonNotification({
     required int tenderId,
     required int bidId,
@@ -534,9 +534,9 @@ class NotificationService {
           'company_name': companyName,
           'provider_user_id': providerUserId,
           'winning_amount': winningAmount,
-          'title': 'ظ…ط¨ط±ظˆظƒ! ظپط²طھ ط¨ط§ظ„ظ…ظ†ط§ظ‚طµط© ًںڈ†',
+          'title': 'مبروك! فزت بالمناقصة 🏆',
           'message':
-              'ظ„ظ‚ط¯ ظپط²طھ ط¨ظ…ظ†ط§ظ‚طµط© "$tenderTitle" ظ…ظ† $companyName '
+              'لقد فزت بمناقصة "$tenderTitle" من $companyName '
                   'ط¨ظ‚ظٹظ…ط© ${winningAmount.toStringAsFixed(0)} شيكل',
           'type': 'bid_won',
         },
@@ -545,15 +545,15 @@ class NotificationService {
       final data = response.data;
       return {
         'success': data['success'] == true,
-        'message': data['message'] ?? 'طھظ… ط¥ط±ط³ط§ظ„ ط§ظ„ط¥ط´ط¹ط§ط±',
+        'message': data['message'] ?? 'تم إرسال الإشعار',
         'notification_id': data['notification_id'] ?? 0,
       };
     } catch (e) {
-      return {'success': false, 'message': 'ط®ط·ط£: $e'};
+      return {'success': false, 'message': 'خطأ: $e'};
     }
   }
 
-  // ط¥ط¶ط§ظپط© ط¯ط§ظ„ط© ط­ط°ظپ ط¥ط´ط¹ط§ط± ظˆط§ط­ط¯
+  // إضافة دالة حذف إشعار واحد
   Future<bool> deleteNotification(int notificationId) async {
     try {
       await _apiClient.delete(
@@ -565,11 +565,11 @@ class NotificationService {
     }
   }
 
-// ط¥ط¶ط§ظپط© ط¯ط§ظ„ط© ط­ط°ظپ ط¬ظ…ظٹط¹ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ
+// إضافة دالة حذف جميع الإشعارات
   Future<bool> clearAllNotifications() async {
     try {
       await _apiClient.delete(
-        ApiEndpoints.clearAllNotifications, // âœ… طھط£ظƒط¯ ظ…ط§ ظپظٹ id
+        ApiEndpoints.clearAllNotifications, // ✅ تأكد ما في id
       );
 
       return true;

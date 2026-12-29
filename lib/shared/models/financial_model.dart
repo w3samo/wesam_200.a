@@ -20,7 +20,7 @@ class FinancialTransaction {
   final String? senderName;
   final String? transactionNumber;
 
-  // âœ… ط¥ط¶ط§ظپط© ط§ظ„ط­ظ‚ظˆظ„ ط§ظ„ظ…ظپظ‚ظˆط¯ط©
+  // ✅ إضافة الحقول المفقودة
   final String? fromUserName;
   final String? toUserName;
   final bool canDownloadReceipt;
@@ -43,14 +43,14 @@ class FinancialTransaction {
     this.recipientName,
     this.senderName,
     this.transactionNumber,
-    // âœ… طھط¹ظٹظٹظ† ط§ظ„ظ‚ظٹظ… ط§ظ„ط¬ط¯ظٹط¯ط©
+    // ✅ تعيين القيم الجديدة
     this.fromUserName,
     this.toUserName,
     this.canDownloadReceipt = false,
   });
 
   factory FinancialTransaction.fromJson(Map<String, dynamic> json) {
-    // ===== ط¯ط§ظ„ط© طھط­ظˆظٹظ„ amount =====
+    // ===== دالة تحويل amount =====
     double parseAmount(dynamic value) {
       if (value == null) return 0.0;
 
@@ -68,35 +68,35 @@ class FinancialTransaction {
       }
     }
 
-    // ===== ط¥ظ†ط´ط§ط، ط§ظ„ظˆطµظپ =====
+    // ===== إنشاء الوصف =====
     String getDescription() {
       if (json['tender'] != null && json['tender']['title'] != null) {
         final tenderTitle = json['tender']['title'] as String;
-        return 'ط¯ظپط¹ط© - $tenderTitle';
+        return 'دفعة - $tenderTitle';
       }
       if (json['notes'] != null && json['notes'].toString().isNotEmpty) {
         return json['notes'].toString();
       }
-      return 'ط¯ظپط¹ط© ظ…ظ†ط§ظ‚طµط©';
+      return 'دفعة مناقصة';
     }
 
-    // ===== طھط­ظˆظٹظ„ ط§ظ„ط­ظ‚ظˆظ„ ط§ظ„ط±ظ‚ظ…ظٹط© =====
+    // ===== تحويل الحقول الرقمية =====
     final amountValue = parseAmount(json['amount']);
     final netAmountValue = parseAmount(json['net_amount']);
     final platformFeeProviderValue = parseAmount(json['platform_fee_provider']);
 
-    // ===== طھط­ط¯ظٹط¯ ط§ظ„ظ†ظˆط¹ =====
+    // ===== تحديد النوع =====
     String getDisplayType() {
       final rawType = json['type']?.toString().toLowerCase() ?? 'payment';
 
-      if (rawType == 'commission' || rawType == 'ط¹ظ…ظˆظ„ط©') {
+      if (rawType == 'commission' || rawType == 'عمولة') {
         return 'commission';
       } else if (rawType == 'withdrawal' ||
-          rawType == 'ط³ط­ط¨' ||
+          rawType == 'سحب' ||
           rawType == 'withdraw') {
         return 'withdrawal';
       } else if (rawType == 'payment' ||
-          rawType == 'ط¯ظپط¹ط©' ||
+          rawType == 'دفعة' ||
           rawType == 'income') {
         return 'income';
       } else {
@@ -108,7 +108,7 @@ class FinancialTransaction {
       }
     }
 
-    // âœ… ط§ظ„ط­طµظˆظ„ ط¹ظ„ظ‰ from_user ظˆ to_user ظ…ظ† JSON
+    // ✅ الحصول على from_user و to_user من JSON
     final fromUser = json['from_user'] is Map ? json['from_user'] : null;
     final toUser = json['to_user'] is Map ? json['to_user'] : null;
 
@@ -134,7 +134,7 @@ class FinancialTransaction {
       recipientName: json['to_user']?['name']?.toString(),
       senderName: json['from_user']?['name']?.toString(),
       transactionNumber: json['bank_reference']?.toString(),
-      // âœ… طھط¹ظٹظٹظ† ط§ظ„ظ‚ظٹظ… ط§ظ„ط¬ط¯ظٹط¯ط©
+      // ✅ تعيين القيم الجديدة
       fromUserName: fromUser?['name']?.toString() ??
           fromUser?['company_name']?.toString(),
       toUserName:
@@ -154,7 +154,7 @@ class FinancialTransaction {
 
   bool get isIncome => type == 'income';
 
-  // ط§ظ„ط¹ظ…ظˆظ„ط© ط§ظ„طھظٹ طھط¯ظپط¹ظ‡ط§ ط£ظ†طھ ظ„ظ„ظ…ظ†طµط©
+  // العمولة التي تدفعها أنت للمنصة
   double get myCommission {
     return platformFeeProvider ?? 0;
   }
@@ -166,26 +166,26 @@ class FinancialTransaction {
   String get arabicType {
     switch (type) {
       case 'income':
-        return 'ط¯ط®ظ„';
+        return 'دخل';
       case 'withdrawal':
-        return 'ط³ط­ط¨';
+        return 'سحب';
       case 'commission':
-        return 'ط¹ظ…ظˆظ„ط©';
+        return 'عمولة';
       default:
-        return 'ط¯ظپط¹ط©';
+        return 'دفعة';
     }
   }
 
   String get arabicStatus {
     switch (status) {
       case 'pending':
-        return 'ظ…ط¹ظ„ظ‚ط©';
+        return 'معلقة';
       case 'completed':
-        return 'ظ…ظƒطھظ…ظ„ط©';
+        return 'مكتملة';
       case 'failed':
-        return 'ظپط´ظ„طھ';
+        return 'فشلت';
       case 'cancelled':
-        return 'ظ…ظ„ط؛ط§ط©';
+        return 'ملغاة';
       default:
         return status;
     }
@@ -228,7 +228,7 @@ class FinancialSummary {
     required this.completedTransactions,
   });
 
-  // ط¥ظ†ط´ط§ط، FinancialSummary ظ…ظ† ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھ
+  // إنشاء FinancialSummary من قائمة المعاملات
   factory FinancialSummary.fromTransactions(
       List<FinancialTransaction> transactions) {
     double totalEarnings = 0;
@@ -326,7 +326,7 @@ class FinancialSummary {
     );
   }
 
-  // ===== ط¯ظˆط§ظ„ ط§ظ„ط¹ط±ط¶ =====
+  // ===== دوال العرض =====
   String get formattedTotalEarnings {
     return '${totalEarnings.toStringAsFixed(0)} شيكل';
   }
@@ -347,7 +347,7 @@ class FinancialSummary {
     return '${totalWithdrawals.toStringAsFixed(0)} شيكل';
   }
 
-  // ظ†ط³ط¨ط© ط¹ظ…ظˆظ„طھظƒ ظ…ظ† ط¥ط¬ظ…ط§ظ„ظٹ ظ…ظƒط§ط³ط¨ظƒ
+  // نسبة عمولتك من إجمالي مكاسبك
   double get myCommissionPercentage {
     if (totalEarnings > 0) {
       return (commissionPaid / totalEarnings) * 100;
@@ -359,7 +359,7 @@ class FinancialSummary {
     return '${myCommissionPercentage.toStringAsFixed(1)}%';
   }
 
-  // طµط§ظپظٹ ط±ط¨ط­ظƒ ط¨ط¹ط¯ ط®طµظ… ط¹ظ…ظˆظ„طھظƒ
+  // صافي ربحك بعد خصم عمولتك
   double get myNetEarnings {
     return totalEarnings - commissionPaid - totalWithdrawals;
   }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/constants/colors.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/features/admin/services/admin_service.dart';
@@ -35,7 +35,7 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Text(AppStrings.financialOverview(context)), // âœ…
           actions: [
@@ -476,9 +476,9 @@ class FinancialOverviewViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  // ظپظٹ ط§ظ„ظ€ ViewModel - طھط¹ط¯ظٹظ„ ط§ظ„ط¯ط§ظ„ط© ظ„ط§ط³طھظ‚ط¨ط§ظ„ context
+  // في الـ ViewModel - تعديل الدالة لاستقبال context
   Future<void> loadFinancialOverview(BuildContext context) async {
-    // âœ… ط¥ط¶ط§ظپط© context
+    // ✅ إضافة context
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -503,7 +503,7 @@ class FinancialOverviewViewModel extends ChangeNotifier {
     } catch (e) {
       if (!context.mounted) return;
       _errorMessage =
-          '${AppStrings.connectionError(context)}: $e'; // âœ… ط§ظ„ط¢ظ† context ظ…ظˆط¬ظˆط¯
+          '${AppStrings.connectionError(context)}: $e'; // ✅ الآن context موجود
     }
 
     _isLoading = false;

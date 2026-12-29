@@ -11,7 +11,7 @@ import 'package:tenders_platform/shared/widgets/layout/dashboard_page_background
 import 'package:tenders_platform/shared/widgets/loading_screen.dart';
 
 import '../../../financial/presentation/pages/complete_payment_flow.dart';
-import '../../../financial/presentation/pages/payment_proof_upload_page.dart'; // ط£ط¶ظپ ظ‡ط°ط§ ط§ظ„ط§ط³طھظٹط±ط§ط¯
+import '../../../financial/presentation/pages/payment_proof_upload_page.dart'; // أضف هذا الاستيراد
 
 class TenderBidsPage extends StatefulWidget {
   final int tenderId;
@@ -460,7 +460,7 @@ class _TenderBidsPageState extends State<TenderBidsPage> {
 
             const SizedBox(height: 16),
 
-            // ظ…ط¹ظ„ظˆظ…ط§طھ ط¥ط¶ط§ظپظٹط©
+            // معلومات إضافية
             Wrap(
               spacing: 12,
               runSpacing: 8,

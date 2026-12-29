@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tenders_platform/core/constants/colors.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/services/payment_service.dart';
 import 'package:tenders_platform/shared/widgets/app_bar/custom_app_bar.dart';
 import 'package:tenders_platform/shared/widgets/empty_state.dart';
@@ -26,19 +26,19 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   bool _hasError = false;
   String _errorMessage = '';
 
-  // ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¥ط­طµط§ط¦ظٹط§طھ
+  // بيانات الإحصائيات
   double _totalSpent = 0.0;
   double _pendingPayments = 0.0;
   double _completedPayments = 0.0;
   int _transactionCount = 0;
   double _averageTransaction = 0.0;
 
-  // ط§ظ„ط¨ظٹط§ظ†ط§طھ ط§ظ„ظپط¹ظ„ظٹط© ظ…ظ† API
+  // البيانات الفعلية من API
   List<dynamic> _transactions = [];
 
-  // طھط¨ظˆظٹط¨ط§طھ ط§ظ„طµظپط­ط©
+  // تبويبات الصفحة
   int _selectedTab =
-      0; // 0: ظ†ط¸ط±ط© ط¹ط§ظ…ط©طŒ 1: ط§ظ„ظ…ط¹ط§ظ…ظ„ط§طھطŒ 2: ط§ظ„ظپظˆط§طھظٹط±
+      0; // 0: نظرة عامة، 1: المعاملات، 2: الفواتير
 
   @override
   void initState() {
@@ -53,7 +53,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     });
 
     try {
-      // 1. ط¬ظ„ط¨ ط¥ط­طµط§ط¦ظٹط§طھ ط·ط§ظ„ط¨ ط§ظ„ط®ط¯ظ…ط©
+      // 1. جلب إحصائيات طالب الخدمة
       final statsResponse = await _paymentService.getPaymentStats();
 
       if (statsResponse['success'] == true && statsResponse['data'] != null) {
@@ -68,7 +68,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         });
       }
 
-      // 2. ط¬ظ„ط¨ ظ…ط¹ط§ظ…ظ„ط§طھ ط·ط§ظ„ط¨ ط§ظ„ط®ط¯ظ…ط© (ط§ظ„طھط­ظˆظٹظ„ط§طھ ط§ظ„ط¨ظ†ظƒظٹط©)
+      // 2. جلب معاملات طالب الخدمة (التحويلات البنكية)
       final transactionsResponse =
           await _paymentService.getFinancialTransactions();
       if (transactionsResponse['success'] == true &&
@@ -76,7 +76,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         final transactionsData =
             transactionsResponse['data'] as Map<String, dynamic>;
 
-        // طھط­ظ‚ظ‚ ظ…ظ† ط¨ظ†ظٹط© ط§ظ„ط±ط¯
+        // تحقق من بنية الرد
         if (transactionsData['data'] is List) {
           setState(() {
             _transactions = transactionsData['data'] as List<dynamic>;
@@ -104,7 +104,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     await _loadPaymentData();
   }
 
-  // ط¯ط§ظ„ط© ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ظ…ط­ط¯ط«ط©
+  // دالة الحالات المحدثة
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
@@ -131,7 +131,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     }
   }
 
-  // ط¯ط§ظ„ط© ظ†طµ ط§ظ„ط­ط§ظ„ط© ط§ظ„ظ…ط­ط¯ط«ط©
+  // دالة نص الحالة المحدثة
   String _getStatusText(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
@@ -202,7 +202,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
     }
   }
 
-  // ط¯ط§ظ„ط© ظ„ط¹ط±ط¶ ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ظ†ط§ظ‚طµط§طھ ط§ظ„طھظٹ طھط­طھط§ط¬ ط±ظپط¹ ط¥ظٹطµط§ظ„
+  // دالة لعرض قائمة المناقصات التي تحتاج رفع إيصال
   Future<void> _showTendersForPayment() async {
     try {
       final myTenders = await _tenderService.getMyTenders();
@@ -331,7 +331,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
 
     return Column(
       children: [
-        // طھط¨ظˆظٹط¨ط§طھ ط§ظ„طھظ†ظ‚ظ„
+        // تبويبات التنقل
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
@@ -345,7 +345,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           ),
         ),
 
-        // ظ…ط­طھظˆظ‰ ط§ظ„طھط¨ظˆظٹط¨ ط§ظ„ظ…ط­ط¯ط¯
+        // محتوى التبويب المحدد
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refreshData,
@@ -360,7 +360,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   }
 
   Widget _buildTabs() {
-    // ط·ط§ظ„ط¨ ط§ظ„ط®ط¯ظ…ط© ظ„ظٹط³ ظ„ط¯ظٹظ‡ط§ ظپظˆط§طھظٹط±طŒ ظپظ‚ط· طھط¨ظˆظٹط¨ط§ظ†
+    // طالب الخدمة ليس لديها فواتير، فقط تبويبان
     final tabs = [
       AppStrings.overview(context),
       AppStrings.transactions(context)
@@ -605,11 +605,11 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
           ),
           const SizedBox(height: 16),
 
-          // ط±ط³ظ… ط¨ظٹط§ظ†ظٹ ظ…ط¨ط³ط·
+          // رسم بياني مبسط
           _buildPaymentChart(),
           const SizedBox(height: 20),
 
-          // طھظپط§طµظٹظ„ ط§ظ„ظ†ط³ط¨
+          // تفاصيل النسب
           Column(
             children: [
               _buildPaymentDetail(
@@ -645,7 +645,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
 
     return Column(
       children: [
-        // ط§ظ„ط±ط³ظ… ط§ظ„ط¨ظٹط§ظ†ظٹ
+        // الرسم البياني
         Container(
           height: 20,
           decoration: BoxDecoration(
@@ -692,7 +692,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
         ),
         const SizedBox(height: 8),
 
-        // ط§ظ„ظ…ظپطھط§ط­
+        // المفتاح
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
@@ -955,7 +955,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
   Widget _buildTransactionCard(dynamic transaction, {bool isPreview = false}) {
     final type = transaction['type']?.toString() ?? 'payment';
 
-    // طھط­ظˆظٹظ„ ط§ظ„ظ…ط¨ظ„ط؛ ط¨ط´ظƒظ„ ط¢ظ…ظ† ط¥ظ„ظ‰ double
+    // تحويل المبلغ بشكل آمن إلى double
     double amount = 0.0;
     if (transaction['amount'] != null) {
       if (transaction['amount'] is int) {
@@ -1130,7 +1130,7 @@ class _CompanyPaymentsPageState extends State<CompanyPaymentsPage> {
               icon: Icons.download_outlined,
               color: AppColors.secondary,
               onTap: () {
-                // طھط­ظ…ظٹظ„ طھظ‚ط±ظٹط± PDF
+                // تحميل تقرير PDF
               },
             ),
             _buildActionButton(

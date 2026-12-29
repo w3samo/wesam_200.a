@@ -136,7 +136,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  // ============ ط¯ظˆط§ظ„ ط§ظ„ظ…ط³ط§ط¹ط¯ط© ظ„ظ„طھطµظ…ظٹظ… ط§ظ„ظ…طھط¬ط§ظˆط¨ ============
+  // ============ دوال المساعدة للتصميم المتجاوب ============
   double _getSpacing(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
     if (width > 1200) return 24;
@@ -168,7 +168,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return 1.6;
   }
 
-  // ============ ظ…ظƒظˆظ†ط§طھ ظˆط§ط¬ظ‡ط© ط§ظ„ظ…ط³طھط®ط¯ظ… ============
+  // ============ مكونات واجهة المستخدم ============
   Widget _buildDateRangeSelector() {
     return Card(
       child: Padding(
@@ -407,7 +407,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  // ============ طھظ‚ط§ط±ظٹط± ظ…ط®طھظ„ظپط© ============
+  // ============ تقارير مختلفة ============
   Widget _buildFinancialReport(Map<String, dynamic> data) {
     final summary = data['summary'] ?? {};
     final totalRevenue =
@@ -511,7 +511,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
         const SizedBox(height: 16),
 
-        // ط¨ط·ط§ظ‚ط© ط¥ط­طµط§ط¦ظٹط© ط±ط¦ظٹط³ظٹط©
+        // بطاقة إحصائية رئيسية
         Card(
           elevation: 2,
           child: Padding(
@@ -586,7 +586,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
         const SizedBox(height: 16),
 
-        // طھظپط§طµظٹظ„ ط§ظ„طھطµظ†ظٹظپ
+        // تفاصيل التصنيف
         if (companiesNum > 0 || providersNum > 0 || adminsNum > 0) ...[
           Text(
             AppStrings.typeDetails(context),
@@ -734,7 +734,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final pendingProviders = _parseInt(summary['pending_providers'] ?? 0);
     final avgRating = _parseNumber(summary['average_rating'] ?? 0.0);
 
-    // طھط­ظ‚ظ‚ ط¥ط°ط§ ظƒط§ظ†طھ ط§ظ„ظ‚ظٹظ…ط© 1 ظˆطھط­ظˆظ„ظ‡ط§ ط¥ظ„ظ‰ 0 ط¥ط°ط§ ظƒط§ظ† ط°ظ„ظƒ ظ…ظ†ط·ظ‚ظٹط§ظ‹
+    // تحقق إذا كانت القيمة 1 وتحولها إلى 0 إذا كان ذلك منطقياً
     final correctedPendingProviders =
         (pendingProviders == 1 && certifiedProviders == 0)
             ? 0
@@ -793,7 +793,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ],
         ),
 
-        // ط¥ط¶ط§ظپط© ظ…ظ„ط§ط­ط¸ط© ط¥ط°ط§ ظƒط§ظ†طھ ط§ظ„ظ‚ظٹظ…ط© 0
+        // إضافة ملاحظة إذا كانت القيمة 0
         if (correctedPendingProviders == 0 && certifiedProviders == 0)
           Container(
             margin: const EdgeInsets.only(top: 12),
@@ -823,7 +823,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  // ============ ظ…ظƒظˆظ†ط§طھ ظپط±ط¹ظٹط© ============
+  // ============ مكونات فرعية ============
   Widget _buildResponsiveStatItem({
     required String title,
     required String value,
@@ -1029,7 +1029,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  // ============ ط¯ظˆط§ظ„ ظ…ط³ط§ط¹ط¯ط© ============
+  // ============ دوال مساعدة ============
   String _getReportTitle(String type) {
     switch (type) {
       case 'financial':
@@ -1081,7 +1081,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return numValue.toStringAsFixed(0);
   }
 
-  // ============ ط¯ظˆط§ظ„ ط§ظ„طھظپط§ط¹ظ„ ============
+  // ============ دوال التفاعل ============
   Future<void> _selectStartDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,

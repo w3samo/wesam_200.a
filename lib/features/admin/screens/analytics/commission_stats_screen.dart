@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/constants/colors.dart';
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/features/admin/services/admin_service.dart';
@@ -25,8 +25,8 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
   }
 
   Future<void> _loadCommissionStats(BuildContext context) async {
-    // âœ… ط¥ط¶ط§ظپط© context
-    await _viewModel.loadCommissionStats(context); // âœ… طھظ…ط±ظٹط± context
+    // ✅ إضافة context
+    await _viewModel.loadCommissionStats(context); // ✅ تمرير context
   }
 
   @override
@@ -34,7 +34,7 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Text(AppStrings.commissionStats(context)), // âœ…
           actions: [
@@ -424,7 +424,7 @@ class _CommissionStatsScreenState extends State<CommissionStatsScreen> {
     );
   }
 
-  // ط¯ط§ظ„ط© ظ…ط³ط§ط¹ط¯ط© ظ„طھط­ظˆظٹظ„ String ط¥ظ„ظ‰ double
+  // دالة مساعدة لتحويل String إلى double
   double _parseDouble(dynamic value) {
     if (value == null) return 0.0;
     if (value is double) return value;
@@ -517,10 +517,10 @@ class CommissionStatsViewModel extends ChangeNotifier {
       if (response.success) {
         final data = response.data ?? {};
 
-        // طھط­ظˆظٹظ„ String ط¥ظ„ظ‰ double ط¨ط£ظ…ط§ظ†
+        // تحويل String إلى double بأمان
         _totalCommission = _parseDouble(data['total_commission']);
 
-        // ظ…ط¹ط§ظ„ط¬ط© monthly_stats
+        // معالجة monthly_stats
         final rawMonthlyStats = data['monthly_stats'] ?? [];
         _monthlyStats = [];
 
@@ -537,7 +537,7 @@ class CommissionStatsViewModel extends ChangeNotifier {
           }
         }
 
-        // ظ…ط¹ط§ظ„ط¬ط© current_month
+        // معالجة current_month
         final rawCurrentMonth = data['current_month'];
         if (rawCurrentMonth is Map<String, dynamic>) {
           _currentMonth = {
@@ -568,13 +568,13 @@ class CommissionStatsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ط¯ط§ظ„ط© ظ…ط³ط§ط¹ط¯ط© ظ„طھط­ظˆظٹظ„ String ط¥ظ„ظ‰ double
+  // دالة مساعدة لتحويل String إلى double
   double _parseDouble(dynamic value) {
     if (value == null) return 0.0;
     if (value is double) return value;
     if (value is int) return value.toDouble();
     if (value is String) {
-      // ط¥ط²ط§ظ„ط© ط£ظٹ ظپظˆط§طµظ„ ط£ظˆ ط±ظ…ظˆط² ط؛ظٹط± ظ…ط±ط؛ظˆط¨ط©
+      // إزالة أي فواصل أو رموز غير مرغوبة
       final cleanedValue = value
           .toString()
           .replaceAll(',', '')

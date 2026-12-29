@@ -16,8 +16,8 @@ class ReportsViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  // ظپظٹ reports_viewmodel.dart
-  // ظپظٹ reports_viewmodel.dart - طھط­ط¯ظٹط« ط¯ط§ظ„ط© generateReport
+  // في reports_viewmodel.dart
+  // في reports_viewmodel.dart - تحديث دالة generateReport
   Future<void> generateReport({
     required BuildContext context,
     required String startDate,
@@ -32,7 +32,7 @@ class ReportsViewModel extends ChangeNotifier {
     try {
       ApiResponse<Map<String, dynamic>> response;
 
-      // ط§ط³طھط®ط¯ط§ظ… ط§ظ„ط¯ظˆط§ظ„ ط§ظ„ظ…ظ†ظپطµظ„ط© ط§ظ„ط¬ط¯ظٹط¯ط© ط§ظ„طھظٹ ط£ط¶ظپطھظ‡ط§ ظپظٹ admin_service.dart
+      // استخدام الدوال المنفصلة الجديدة التي أضفتها في admin_service.dart
       switch (type) {
         case 'users':
           response = await _adminService.getUsersStatsReport(
@@ -49,11 +49,11 @@ class ReportsViewModel extends ChangeNotifier {
           break;
 
         case 'tenders':
-          // ط®ظٹط§ط± 1: ط§ط³طھط®ط¯ط§ظ… ط§ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹ ط§ظ„ط­ط§ظ„ظٹ (ظ„ط¯ظٹظ‡ ط¨ظٹط§ظ†ط§طھ ظ…ظ†ط§ظ‚طµط§طھ)
+          // خيار 1: استخدام التقرير المالي الحالي (لديه بيانات مناقصات)
           response = await _adminService.getFinancialReport(
             startDate: startDate,
             endDate: endDate,
-            type: 'tenders', // ظ‡ط°ظ‡ ط§ظ„ظ…ط¹ظ„ظ…ط© ظ‚ط¯ طھطھط¬ط§ظ‡ظ„
+            type: 'tenders', // هذه المعلمة قد تتجاهل
           );
           break;
 
@@ -69,7 +69,7 @@ class ReportsViewModel extends ChangeNotifier {
       if (response.success) {
         _reportData = _processReportData(response.data, type);
 
-        // ط·ط¨ط§ط¹ط© ظ„ظ„طھطµط­ظٹط­
+        // طباعة للتصحيح
 
         if (_reportData?['summary'] != null) {
           final summary = _reportData!['summary'] as Map<String, dynamic>;
@@ -78,7 +78,7 @@ class ReportsViewModel extends ChangeNotifier {
       } else {
         _errorMessage = response.message;
 
-        // ط¥ط°ط§ ظپط´ظ„ ط¬ظ„ط¨ ط§ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط­ط¯ط¯طŒ ظ†ط³طھط®ط¯ظ… ط§ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹ ظƒظ€ fallback
+        // إذا فشل جلب التقرير المحدد، نستخدم التقرير المالي كـ fallback
         if (type != 'financial') {
           response = await _adminService.getFinancialReport(
             startDate: startDate,
@@ -121,20 +121,20 @@ class ReportsViewModel extends ChangeNotifier {
       // إنشاء نسخة من البيانات
       final processedData = Map<String, dynamic>.from(rawData);
 
-      // ط¥ط°ط§ ظƒط§ظ† summary ظ…ظˆط¬ظˆط¯ط§ظ‹طŒ ظ‚ظ… ط¨ظ…ط¹ط§ظ„ط¬طھظ‡
+      // إذا كان summary موجوداً، قم بمعالجته
       if (processedData['summary'] != null) {
         final summary =
             Map<String, dynamic>.from(processedData['summary'] ?? {});
 
-        // طھط®طµظٹطµ ط§ظ„ظ…ط¹ط§ظ„ط¬ط© ط¨ظ†ط§ط،ظ‹ ط¹ظ„ظ‰ ظ†ظˆط¹ ط§ظ„طھظ‚ط±ظٹط±
+        // تخصيص المعالجة بناءً على نوع التقرير
         final processedSummary = summary.map((key, value) {
           dynamic processedValue = value;
 
-          // ظ…ط¹ط§ظ„ط¬ط© ط­ط³ط¨ ظ†ظˆط¹ ط§ظ„طھظ‚ط±ظٹط±
+          // معالجة حسب نوع التقرير
           switch (type) {
             case 'users':
               if (value == null) {
-                // ظ‚ظٹظ… ط§ظپطھط±ط§ط¶ظٹط© ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط³طھط®ط¯ظ…ظٹظ†
+                // قيم افتراضية لتقرير المستخدمين
                 if (key.contains('users') ||
                     key.contains('providers') ||
                     key.contains('admins')) {
@@ -147,7 +147,7 @@ class ReportsViewModel extends ChangeNotifier {
 
             case 'providers':
               if (value == null) {
-                // ظ‚ظٹظ… ط§ظپطھط±ط§ط¶ظٹط© ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط²ظˆط¯ظٹظ†
+                // قيم افتراضية لتقرير المزودين
                 if (key.contains('providers') ||
                     key.contains('pending') ||
                     key.contains('certified')) {
@@ -160,7 +160,7 @@ class ReportsViewModel extends ChangeNotifier {
 
             case 'tenders':
               if (value == null) {
-                // ظ‚ظٹظ… ط§ظپطھط±ط§ط¶ظٹط© ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ظ†ط§ظ‚طµط§طھ
+                // قيم افتراضية لتقرير المناقصات
                 if (key.contains('tenders') ||
                     key.contains('bids') ||
                     key.contains('offers')) {
@@ -174,7 +174,7 @@ class ReportsViewModel extends ChangeNotifier {
             case 'financial':
             default:
               if (value == null) {
-                // ظ‚ظٹظ… ط§ظپطھط±ط§ط¶ظٹط© ظ„ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹ
+                // قيم افتراضية للتقرير المالي
                 if (key.contains('transactions') || key.contains('invoices')) {
                   processedValue = 0;
                 } else if (key.contains('amount') ||
@@ -185,10 +185,10 @@ class ReportsViewModel extends ChangeNotifier {
               }
           }
 
-          // طھط­ظˆظٹظ„ ط§ظ„ظ‚ظٹظ… ط§ظ„ط±ظ‚ظ…ظٹط© ظ…ظ† String
+          // تحويل القيم الرقمية من String
           if (processedValue is String) {
             if (_isNumeric(processedValue)) {
-              // ط¥ط°ط§ ظƒط§ظ†طھ طھط­طھظˆظٹ ط¹ظ„ظ‰ ظپط§طµظ„ط© ط¹ط´ط±ظٹط©
+              // إذا كانت تحتوي على فاصلة عشرية
               if (processedValue.contains('.')) {
                 processedValue = double.tryParse(processedValue) ?? 0.0;
               } else {
@@ -203,17 +203,17 @@ class ReportsViewModel extends ChangeNotifier {
         processedData['summary'] = processedSummary;
       }
 
-      // ط¥ط¶ط§ظپط© ظ†ظˆط¹ ط§ظ„طھظ‚ط±ظٹط± ط¥ظ„ظ‰ ط§ظ„ط¨ظٹط§ظ†ط§طھ
+      // إضافة نوع التقرير إلى البيانات
       processedData['report_type'] = type;
       processedData['processed_at'] = DateTime.now().toIso8601String();
 
       return processedData;
     } catch (e) {
-      return rawData; // ط¥ط±ط¬ط§ط¹ ط§ظ„ط¨ظٹط§ظ†ط§طھ ظƒظ…ط§ ظ‡ظٹ ظپظٹ ط­ط§ظ„ط© ط§ظ„ط®ط·ط£
+      return rawData; // إرجاع البيانات كما هي في حالة الخطأ
     }
   }
 
-// ط¯ط§ظ„ط© ظ…ط³ط§ط¹ط¯ط© ظ„ظ„طھط­ظ‚ظ‚ ط¥ط°ط§ ظƒط§ظ†طھ ط§ظ„ظ‚ظٹظ…ط© ط±ظ‚ظ…ظٹط©
+// دالة مساعدة للتحقق إذا كانت القيمة رقمية
   bool _isNumeric(String str) {
     if (str.isEmpty) return false;
     final number = str.replaceAll(',', '');
@@ -225,5 +225,5 @@ class ReportsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ط¯ط§ظ„ط© ط®ط§طµط© ظ„ط§ط³طھط®ط±ط§ط¬ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ظ†ط§ظ‚طµط§طھ ظ…ظ† ط§ظ„طھظ‚ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹ
+  // دالة خاصة لاستخراج بيانات المناقصات من التقرير المالي
 }

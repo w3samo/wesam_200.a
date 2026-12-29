@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tenders_platform/core/constants/strings.dart'; // âœ… ط¥ط¶ط§ظپط©
+import 'package:tenders_platform/core/constants/strings.dart'; // ✅ إضافة
 import 'package:tenders_platform/core/utils/storage.dart';
 import 'package:tenders_platform/features/admin/services/admin_service.dart';
 import 'package:tenders_platform/shared/widgets/loading_screen.dart';
@@ -29,7 +29,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
   void initState() {
     super.initState();
     _viewModel = ContractsViewModel();
-    // âœ… ط§ط³طھط®ط¯ط§ظ… addPostFrameCallback ظ„ط¶ظ…ط§ظ† ظˆط¬ظˆط¯ context
+    // ✅ استخدام addPostFrameCallback لضمان وجود context
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadContracts(context);
     });
@@ -44,14 +44,14 @@ class _ContractsScreenState extends State<ContractsScreen> {
     return ChangeNotifierProvider.value(
       value: _viewModel,
       child: Scaffold(
-        backgroundColor: Colors.transparent, // âœ… ط¥ط¶ط§ظپط© ظ‡ط°ط§ ط§ظ„ط³ط·ط±
+        backgroundColor: Colors.transparent, // ✅ إضافة هذا السطر
         appBar: AppBar(
           title: Text(AppStrings.contracts(context)), // âœ…
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () =>
-                  _loadContracts(context), // âœ… طھظ…ط±ظٹط± context
+                  _loadContracts(context), // ✅ تمرير context
               tooltip: AppStrings.refresh(context), // âœ…
             ),
             IconButton(
@@ -82,7 +82,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () =>
-                            _loadContracts(context), // âœ… طھظ…ط±ظٹط± context
+                            _loadContracts(context), // ✅ تمرير context
                         child: Text(AppStrings.retry(context)), // âœ…
                       ),
                     ],
@@ -100,7 +100,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
 
               return RefreshIndicator(
                 onRefresh: () async =>
-                    await _loadContracts(context), // âœ… طھظ…ط±ظٹط± context
+                    await _loadContracts(context), // ✅ تمرير context
                 child: ListView.builder(
                   itemCount: viewModel.contracts.length,
                   itemBuilder: (context, index) {
@@ -380,7 +380,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
     });
 
     try {
-      // âœ… طھظ…ط±ظٹط± context ط¥ظ„ظ‰ getDownloadUrl
+      // ✅ تمرير context إلى getDownloadUrl
       final urlResponse = await _viewModel.getDownloadUrl(contractId, context);
 
       if (!urlResponse.success || urlResponse.data == null) {
@@ -389,7 +389,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
 
       final responseData = urlResponse.data as Map<String, dynamic>;
 
-      // ط§ظ„ط­ط§ظ„ط©: ط¹ط±ط¶ ظ†طµ ط§ظ„ط¹ظ‚ط¯ ظپظٹ dialog
+      // الحالة: عرض نص العقد في dialog
       if (responseData['has_text'] == true &&
           responseData['contract_text'] != null) {
         final contractText = responseData['contract_text'] as String;
@@ -398,7 +398,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
         return;
       }
 
-      // ط§ظ„ط­ط§ظ„ط©: ظپطھط­ ط±ط§ط¨ط· ط§ظ„طھط­ظ…ظٹظ„
+      // الحالة: فتح رابط التحميل
       final downloadUrls =
           responseData['download_urls'] as Map<String, dynamic>?;
       if (downloadUrls != null && downloadUrls['text'] != null) {
@@ -459,7 +459,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
                 IconButton(
                   icon: const Icon(Icons.content_copy),
                   onPressed: () async {
-                    // ط§ط³طھط®ط¯ط§ظ… Clipboard ظ…ظ† context
+                    // استخدام Clipboard من context
                     final clipboardData = ClipboardData(text: contractText);
                     await Clipboard.setData(clipboardData);
 
@@ -532,7 +532,7 @@ class _ContractsScreenState extends State<ContractsScreen> {
 }
 
 // ==========================
-// ViewModel ط§ظ„ط¹ظ‚ظˆط¯
+// ViewModel العقود
 // ==========================
 class ContractsViewModel extends ChangeNotifier {
   final AdminService _adminService = AdminService();
@@ -594,7 +594,7 @@ class ContractsViewModel extends ChangeNotifier {
     }
   }
 
-  // âœ… طھط¹ط¯ظٹظ„ ظ‡ط°ظ‡ ط§ظ„ط¯ط§ظ„ط© ظ„ط§ط³طھظ‚ط¨ط§ظ„ context
+  // ✅ تعديل هذه الدالة لاستقبال context
   Future<ApiResponse> getDownloadUrl(
       String contractId, BuildContext context) async {
     try {
@@ -603,7 +603,7 @@ class ContractsViewModel extends ChangeNotifier {
       return ApiResponse(
         success: false,
         message:
-            '${AppStrings.error(context)}: $e', // âœ… ط§ظ„ط¢ظ† context ظ…ظˆط¬ظˆط¯
+            '${AppStrings.error(context)}: $e', // ✅ الآن context موجود
       );
     }
   }
